@@ -37,11 +37,11 @@ commands.add_command("printAddress", nil, function(command)
 
     if surface ~= nil then
         if storage.addresses[surface] ~= nil then
-            game.print("Address of "..surface..": "..util.getSignalFromChar(storage.addresses[surface], true))
+            game.print("Address of "..surface..": "..util.getSignalFromChar(storage.addresses[surface].string, true))
         end
     else
         for surface, address in pairs(storage.addresses) do
-            game.print("Address of "..surface..": "..util.getSignalFromChar(address, true))
+            game.print("Address of "..surface..": "..util.getSignalFromChar(address.string, true))
         end
     end
 end)

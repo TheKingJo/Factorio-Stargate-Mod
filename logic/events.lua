@@ -690,7 +690,6 @@ function Chunk(e)
         local position = e.position
         local surface = e.surface
         if surface.platform ~= nil then return end
-        if util.isSkySurface(surface) then return end
 
         if position.x == 0 and position.y == 0 then
             if not storage.autoGenGates[surface.name] then

@@ -41,6 +41,15 @@ function functions.stringToArray(str)
     return t
 end
 
+function functions.stringToDict(str)
+    local table = {}
+    for i = 1, #str do
+        table[str:sub(i, i)] = true
+    end
+
+    return table
+end
+
 function functions.glyphFromOrientation(orientation)
     return ringChars[(math.floor((1 - orientation) * 39 + 0.5) % 39) + 1] or "poo"
 end

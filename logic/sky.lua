@@ -114,7 +114,7 @@ function Sky.getArea(force, planet)
     until #glyphs >= 6
     game.print(#glyphs.." glyph positions found")
 
-    local address = util.stringToArray(storage.addresses[planet])
+    local address = util.stringToArray(storage.addresses[planet].string)
     for _, letter in ipairs(address) do
         local i = math.random(#glyphs)
         Sky.spawnGlyph(surface, planet, glyphs[i], force, letter)
@@ -228,7 +228,7 @@ function Sky.view(player, area)
     return ok, err
 end
 
----player enters the sky through an observatory
+--player enters the sky through an observatory
 function Sky.enter(player, observatory)
     local character = player.character
     if storage.sky.sessions[player.index] then return end
@@ -351,7 +351,7 @@ function Sky.spawnGlyph(surface, planet, position, force, letter, debug)
 end
 
 --------------------------------------------------------------------------------
---events
+--Events
 --------------------------------------------------------------------------------
 
 function Sky.OnChunkGenerated(e)
@@ -415,10 +415,10 @@ function Sky.OnPreSurfaceDeleted(e)
 end
 
 --------------------------------------------------------------------------------
---session watchers
+--Session Watchers
 --------------------------------------------------------------------------------
 
---player left remote view (escape, map key, clicking on character...)
+--player left remote view (escape, map key, clicking on character, ...)
 function Sky.OnPlayerControllerChanged(e)
     if not storage.sky.sessions[e.player_index] then return end
     local player = game.players[e.player_index]
@@ -443,7 +443,7 @@ function Sky.OnPlayerGone(e)
 end
 
 --------------------------------------------------------------------------------
---puzzle verification
+--Puzzle Verification
 --------------------------------------------------------------------------------
 
 function Sky.markDirty(forceN, planet)
@@ -669,43 +669,14 @@ end
 -- mindestabstand, auch vom rand. suchen bis kombination gefunden
 -- ansonsten fallback mit kanten der oberen und unteren drei mit mitte
 
-function Sky.spawnGlyphTest(player, letter)
-    local force = player.force
-    local surface = player.surface
-    if not starPositions[letter] then
-        player.print("That letter doesn't exist.")
-        return
-     end
-
-    Sky.spawnGlyph(surface, surface.name, player.position, force, letter, true)
-    game.print("Spawned glyph: "..letter)
-    util.playSoundOnSurface(surface, player.position, "kj_stargate_found_glyph")
-
-    rendering.draw_sprite{
-        sprite = "kj_sg_glyph_mask_"..letter,
-        x_scale = 11,
-        y_scale = 11,
-        target = player.position,
-        surface = surface,
-        render_layer = "object-under",
-        tint = {0.1, 0.1, 0.1, 0},
-        light_mode = "glow",
-    }
-end
-
 function Sky.registerCommands()
-    --/sky [unhide] - view the sky area of the planet the player physically on
+    --/sky - view the sky area of the planet the player physically on
     commands.add_command("sky", nil, function(command)
         local player = game.players[command.player_index]
         local surface = player.physical_surface
         if not Sky.isValidPlanet(surface) then player.print("Not a valid planet: "..surface.name) return end
 
         Sky.enter(player)
-    end)
-
-    --/skyStar [A-s] - spawn a star sign (glyph)
-    commands.add_command("skyStar", nil, function(command)
-        Sky.spawnGlyphTest(game.players[command.player_index], command.parameter)
     end)
 
     --/skyDelete - deletes the whole sky surface + storage
@@ -717,30 +688,4 @@ function Sky.registerCommands()
         Sky.initStorage()
         game.print("Deleted sky surface.")
     end)
-
-    --/skySavePattern
-    commands.add_command("skySavePattern", nil, function(command)
-        local player = game.players[command.player_index]
-        local range, pos, surface = 50, player.position, player.surface
-        local area = {
-            left_top = {y = pos.y - range, x = pos.x - range},
-            right_bottom = {y = pos.y + range, x = pos.x + range}
-        }
-        local entities, positions = surface.find_entities_filtered{name = "kj_sg_sky_star", area = area}, {}
-
-        for _, entity in pairs(entities) do
-            positions[#positions + 1] = {
-                x = entity.position.x - pos.x,
-                y = entity.position.y - pos.y
-            }
-        end
-
-        local json = helpers.table_to_json(positions)
-        helpers.write_file("entity_positions.json", json, false, player.index )
-
-        player.print("Export done: "..#positions.." entities found.")
-        --helpers.json_to_table(json)
-    end)
 end
-
---TODO verschiedene schwierigkeitsgrade spawnen unterschiedlich viele rndSterne

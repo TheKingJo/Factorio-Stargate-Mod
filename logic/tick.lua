@@ -204,7 +204,7 @@ function OnNthTickSGateDialing(e)
         end
 
         local childs = task.gate.childs
-        if #task.glyphs > 0 then
+        if #task.glyphs > 0 then --still chevrons left to encode
             local glyph = task.glyphs[1]
 
             if game.tick >= glyph.tick then
@@ -237,7 +237,7 @@ function OnNthTickSGateDialing(e)
 
                 table.remove(task.glyphs, 1)
             end
-        else
+        else --all chevrons encoded, establish connection
             if game.tick < task.lastChevronTick then goto continue end
             task.gate.chevrons.animation_offset = task.gate.chevrons.animation_offset + 1
             childs.rings.riding_state = {
@@ -246,16 +246,27 @@ function OnNthTickSGateDialing(e)
             }
             local success = false
             if task.gate:CheckEnergy("high") then
-                game.print("Address dialing: "..task.gate:GetDestAddress().." "..util.getSignalFromChar(task.gate:GetDestAddress().."_"..POO[task.gate.entity.surface.name], true))
+                --game.print("Address dialing: "..task.gate:GetDestAddress().." "..util.getSignalFromChar(task.gate:GetDestAddress().."_"..POO[task.gate.entity.surface.name], true))
 
                 if task.pooID == POO[task.gate.entity.surface.name] then --is poo glyph correct one (momentarily obsolete though)
-                    for surf, address in pairs(storage.addresses) do
-                        if surf ~= task.gate.entity.surface.name then --not on same surface
-                            if address.."poo" == task.gate:GetDestAddress() then
+                    for surf, address in pairs(storage.addresses) do --check all normal planet addresses
+                        if surf ~= task.gate.entity.surface.name then --is not on same surface
+                            if address.string.."poo" == task.gate:GetDestAddress() then
                                 game.print("Address found: "..surf)
                                 if task.gate:Connect(Gate.findRandomGateOnSurface(surf)) then
                                     success = true
                                 end
+                            end
+                        end
+                    end
+
+                    --check pocket dimension addresses
+                    if not success then
+                        local pocketDimGate = Address.findOrMakePocketDimension(string.sub(task.gate:GetDestAddress(), 1, 6))
+                        if pocketDimGate then
+                            game.print("Pocket Dim Gate found")
+                            if task.gate:Connect(pocketDimGate) then
+                                success = true
                             end
                         end
                     end
@@ -397,7 +408,7 @@ function OnNthTickSGates(e)
                             gate:TurnSmokes(true)
                             gate:ReSetSignalSenderStatus()
                         end
-                        game.print("Address entered: "..address.." "..util.getSignalFromChar(address, true))
+                        --game.print("Address entered: "..address.." "..util.getSignalFromChar(address, true))
                     end
                 end
             else --gate is connected or dialing

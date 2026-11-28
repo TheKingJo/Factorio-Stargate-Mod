@@ -4,6 +4,7 @@ function InitStorage()
         stargate = true,
         tasks = true,
         addresses = true,
+        pocketDimAddresses = {addresses = {}, locations = {}},
         ignoredEntities = true, --vehicles that were just teleported are ignored for some ticks so they dont teleport constantly back and forth
         autoGenGates = true,
         illegalCars = true,
@@ -111,3 +112,42 @@ function OnInit(e)
     end
     Sky.initStorage()
 end
+--[[table models = {
+    stargate = {
+        planetName = {
+            unit_number = {
+                stargateData
+            }
+        }
+    },
+    dhd = {
+        planetName = {
+            unit_number = {
+                dhdData
+            }
+        }
+    },
+    addresses = {
+        planetName = {
+            string = "ABCDEF",
+            table = {A = true, B = true, ...}
+        }
+    },
+    pocketDimAddresses = {
+        addresses = {
+            {
+                location = location,
+                string = "ABCDEF",
+                table = {A = true, B = true, ...},
+                attempts = {"ABCDEF", "ACBDEF"}
+            },
+        }
+        locations = {
+            {
+                address =  address,
+                gate = gateData
+            }
+        }
+    }
+}
+]]

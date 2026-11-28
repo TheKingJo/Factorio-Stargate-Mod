@@ -27,7 +27,7 @@ stargate = {
 
             if settings.global["kj_stargate_twoWayTravel"].value == true then
                 otherGate:SetSignalSenderStatus(true)
-                local address = util.stringToArray(storage.addresses[thisGate.entity.surface.name])
+                local address = util.stringToArray(storage.addresses[thisGate.entity.surface.name].string)
                 table.insert(address, "poo")
                 otherGate:RefreshRecentAddressesInSender(address)
             end
@@ -190,7 +190,7 @@ stargate = {
         local ssControl = self.childs.signalSender.get_control_behavior()
         local value = 0
 
-        if not status then
+        if status == false then --must stay "== false" cause nil/true/false differentiation
             value = -1
         elseif status == true then
             value = 1
@@ -267,7 +267,7 @@ dhd = {
 
     FetchAddress = function(self, otherGate)
         local sName = otherGate.entity.surface.name
-        self.address, self.addressLetters = util.lettersFromAddress(storage.addresses[sName], "poo_"..POO[sName], "poo_"..POO[self.entity.surface.name])
+        self.address, self.addressLetters = util.lettersFromAddress(storage.addresses[sName].string, "poo_"..POO[sName], "poo_"..POO[self.entity.surface.name])
         --we display the address of the contrary gate
     end,
 
@@ -295,7 +295,7 @@ dhd = {
         local result = false
         local surface
         for s, address in pairs(storage.addresses) do
-            if selfAddress == address.."poo_"..(POO[dhdSurface] or "") then
+            if selfAddress == address.string.."poo_"..(POO[dhdSurface] or "") then
                 surface = s
                 result = true
             end
@@ -304,8 +304,18 @@ dhd = {
         local gate = Gate.findRandomGateOnSurface(surface)
         if gate == nil then result = false end
         if dhdSurface == surface then result = false end --cant connect to same surface
-        if storage.stargate[surface] == nil then result = false end --no gates on that surface
+        if not storage.stargate[surface] then result = false end --no gates on that surface
         --i have decided to allow multiple gate connections between surf a and b because it is canon
+
+        --check for pocket dim gates
+        if not result then
+            local pocketDimGate = Address.findOrMakePocketDimension(string.sub(selfAddress, 1, 6))
+            if pocketDimGate then
+                game.print("Pocket Dim Gate found")
+                self.stargate:Connect(pocketDimGate, player)
+            end
+            goto continue
+        end
 
         if result == true then
             self.stargate:Connect(Gate.findRandomGateOnSurface(surface), player)
@@ -323,6 +333,7 @@ dhd = {
             self:ResetGlyphs()
             GUI.RefreshDHDs(65536, self)
         end
+        ::continue::
 	end,
 
     Disconnect = function(self)
@@ -361,18 +372,88 @@ Gate = {}
 Address = {}
 
 function Address.addAddressToGlobal(surface, address)
-    if surface.platform ~= nil then return end
-    storage.addresses[surface.name] = storage.addresses[surface.name] or address
+    if surface.platform then return end
+    storage.addresses[surface.name] = storage.addresses[surface.name] or {string = address, table = util.stringToDict(address)}
 end
 
-function Address.checkForAddressInGlobal(add)
+function Address.checkForAddressInGlobal(address)
     for _, address in pairs(storage.addresses) do
-        if address == add then
+        if address.string == address then
             return true
         end
     end
 
-    return false
+    return Address.checkForPocketDimAddressInGlobal(address)
+end
+
+function Address.findOrMakePocketDimension(address)
+    local addFound, pocketAddress = Address.checkForPocketDimAddressInGlobal(address)
+
+    if addFound and pocketAddress then --pocket dim area with that address exist
+        if pocketAddress.location and pocketAddress.location.gate then
+            return --pocketAddress.location.gate
+        else --only attempts have been made
+            local found = false
+
+            for _, attempt in ipairs(pocketAddress.attempts) do
+                if address == attempt then
+                    found = true
+                end
+            end
+
+            if not found then --a new address order has been tried, roll dice and log
+                local chance = math.random(1000)
+                --game.print("Chance: "..chance)
+                if chance <= 15 then --1.4% chance of success
+                    pocketAddress.string = address
+                    pocketAddress.attempts = #pocketAddress.attempts
+                    pocketAddress.location = {gate = true}
+                    --TODO create pocket dim area
+                    game.print("A new pocket dimension has been created/found!")
+                    --return gate
+                else
+                    table.insert(pocketAddress.attempts, address) --just register a new attempt ("the attempt on my life, has left me scarred")
+                end
+            end
+        end
+    else --pocket dim adds doesnt exist at all, initiate and roll dice for existing
+        local addresses = storage.pocketDimAddresses.addresses
+        table.insert(addresses, {
+            table = util.stringToDict(address),
+            attempts = {address},
+        })
+        local address = addresses[#addresses]
+
+        local chance = math.random(1000)
+        --game.print("Chance: "..chance)
+        if chance <= 15 then --1.4% chance of success
+            address.string = address
+            address.attempts = #address.attempts
+            --TODO create pocket dim area
+            game.print("A new pocket dimension has been created/found!")
+            --return gate
+        end
+    end
+
+    return nil
+end
+
+function Address.checkForPocketDimAddressInGlobal(address)
+    local addressTable = util.stringToArray(address)
+
+    for _, pDAddress in pairs(storage.pocketDimAddresses.addresses) do
+        if pDAddress.string and pDAddress.string == address then
+            return true, pDAddress --gate actually existing because string is set
+        end
+
+        local j = 0
+        for _, letter in ipairs(addressTable) do
+            if pDAddress.table[letter] then j = j + 1 end
+        end
+        if j == 6 then return true, pDAddress end --gate doesn't exist yet, only attempts have been made
+    end
+
+    return false, nil
 end
 
 function Address.generateAddress(surface)
@@ -704,6 +785,6 @@ function Gate.OnGateEstablished(gate, surface, player)
         game.print("Error?")
     end
     storage.addressBook[force][surface].status = 3
-    storage.addressBook[force][surface].address = util.stringToArray(storage.addresses[surface])
+    storage.addressBook[force][surface].address = util.stringToArray(storage.addresses[surface].string)
     GUI.RefreshAllAddBks(force, surface, storage.addressBook[force][surface])
 end

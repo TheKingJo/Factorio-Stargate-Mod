@@ -317,7 +317,7 @@ function guis.addBk_address(surface, addState) --surface
         }
 
     elseif addState.status == 2 or addState.status == 3 then
-        local address, letters = util.stringToArray(storage.addresses[surface]), {}
+        local address, letters = util.stringToArray(storage.addresses[surface].string), {}
 
         if addState.status == 2 then
             for _, letter in ipairs(addState.address) do
