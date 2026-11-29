@@ -42,6 +42,8 @@ data:extend({
 		order = "sg_addBk",
 		action = "lua",
         associated_control_input = "kj_stargate_addressBook",
+        technology_to_unlock = "kj_observatory",
+        unavailable_until_unlocked = true,
 		toggleable = false,
         icon = modname.."/graphics/addressBook.png",
 		icon_size = 64,
@@ -54,6 +56,8 @@ data:extend({
 		order = "sg_gdo",
 		action = "lua",
         associated_control_input = "kj_stargate_gdo",
+        technology_to_unlock = "kj_sg_first_connection",
+        unavailable_until_unlocked = true,
 		toggleable = false,
         icon = modname.."/graphics/gate_front_iris.png",
 		icon_size = 128,
@@ -225,35 +229,6 @@ data:extend({
     },
 })
 data:extend({
-    {
-        type = "tips-and-tricks-item",
-        name = "kj_stargate",
-        tag = "[item=kj_stargate_placement]",
-        --category = "game-interaction",
-        is_title = true,
-        order = "z",
-        trigger = {
-            type = "or",
-            triggers = {
-                {
-                    type = "build-entity",
-                    entity = "kj_stargate_placement",
-                    count = 1,
-                },
-                {
-                    type = "build-entity",
-                    entity = "kj_dhd",
-                    count = 1,
-                },
-                {
-                    type = "craft-item",
-                    event_type = "crafting-finished",
-                    item = "kj_stargate_placement",
-                },
-            },
-        },
-        simulation = simulations.tipsAndTricks,
-    },
     {
         type = "simple-entity-with-owner",
         name = "kj_stargate_auto_gen",

@@ -25,7 +25,7 @@ commands.add_command("updateAddressBooks", nil, function(command)
 
     for force, surfaces in pairs(storage.addressBook) do
         for surface, _ in pairs(surfaces) do
-            storage.addressBook[force][surface].state = state
+            storage.addressBook[force][surface].status = state
             GUI.RefreshAllAddBks(force, surface, storage.addressBook[force][surface])
         end
     end

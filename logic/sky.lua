@@ -218,6 +218,7 @@ end
 --switches the player into remote view of the given area
 ---@return boolean success, string? error
 function Sky.view(player, area)
+    player.force.technologies['kj_sg_sky_activation'].researched = true
     local surface = Sky.getSurface(true)
     local ok, err = pcall(player.set_controller, {
         type = defines.controllers.remote,

@@ -110,7 +110,7 @@ data:extend({
     },
     {
         type = "item-with-entity-data",
-        name = "kj_sg_observatory",
+        name = "kj_observatory",
         icon = "__space-exploration-graphics__/graphics/icons/telescope-xray.png",
         icon_size = 64,
         subgroup = "transport",
@@ -119,7 +119,7 @@ data:extend({
         --inventory_move_sound = item_sounds.vehicle_inventory_move,
         --pick_sound = item_sounds.vehicle_inventory_pickup,
         --drop_sound = item_sounds.vehicle_inventory_move,
-        place_result = "kj_sg_observatory",
+        place_result = "kj_observatory",
         stack_size = 1,
         weight = 1000 * 1000,
     },

@@ -59,12 +59,15 @@ data:extend({
 	},
 	{
 		type = "recipe",
-		name = "kj_sg_observatory",
-		enabled = true,
-		energy_required = 0.1,
+		name = "kj_observatory",
+		enabled = false,
+		energy_required = 10,
 		ingredients = {
-            --{type = "item", name = "iron-plate", amount = 1},
+            {type = "item", name = "iron-plate", amount = 30},
+            {type = "item", name = "iron-gear-wheel", amount = 20},
+            {type = "item", name = "electronic-circuit", amount = 20},
+            {type = "item", name = "stone", amount = 50},
 		},
-		results = {{type = "item", name = "kj_sg_observatory", amount = 1}},
+		results = {{type = "item", name = "kj_observatory", amount = 1}},
 	},
 })

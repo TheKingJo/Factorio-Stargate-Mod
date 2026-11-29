@@ -143,7 +143,7 @@ data:extend({
     },
     {
         type = "electric-energy-interface",
-        name = "kj_sg_observatory",
+        name = "kj_observatory",
         icon = "__space-exploration-graphics__/graphics/icons/telescope-xray.png",
         icon_size = 64,
         dying_explosion = "big-explosion",
@@ -152,7 +152,7 @@ data:extend({
         minable = {
             mining_time = 5,
             results = {
-                {type = "item", name = "kj_sg_observatory", amount = 1},
+                {type = "item", name = "kj_observatory", amount = 1},
             }
         },
         flags = {"not-on-map", "placeable-neutral", "not-flammable"},
@@ -164,7 +164,7 @@ data:extend({
             usage_priority = "secondary-input",
             buffer_capacity = "10MJ",
             drain = "10MW",
-            input_flow_limit = "100MW",
+            input_flow_limit = "10MW",
             output_flow_limit = "100W",
         },
         animation = {

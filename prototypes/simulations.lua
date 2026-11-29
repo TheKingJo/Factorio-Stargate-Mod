@@ -159,4 +159,144 @@ simulations.iris = {
     ]]
 }
 
+simulations.observatory = {
+    init = [[
+        require("__core__/lualib/story")
+        game.simulation.camera_position = {0, 0}
+        game.simulation.camera_zoom = 2
+        surface = game.surfaces[1]
+
+        player = game.simulation.create_test_player{name = "Colonel O'Neill"}
+        player.teleport({2, 0})
+        game.simulation.camera_player_cursor_position = player.position
+        game.simulation.camera_player = player
+        rendering.draw_sprite{
+            sprite = "kj_stargate_base_sprite_background",
+            target = {-4, -1.5},
+            surface = surface,
+            render_layer = "object",
+        }
+        rendering.draw_sprite{
+            sprite = "kj_stargate_base_sprite",
+            target = {-4, -1},
+            surface = surface,
+            render_layer = "object",
+        }
+        observatory = surface.create_entity{
+            name = "kj_dhd",
+            force = "neutral",
+            position = {0.5, 2.5},
+        }
+        observatory = surface.create_entity{
+            name = "kj_observatory",
+            force = "neutral",
+            position = {5, -1},
+        }
+        local story_table = {
+            {
+                {
+                    name = "start",
+                    condition = function() return game.simulation.move_cursor({position = observatory.position, speed = 0.08}) end
+                },
+                {
+                    condition = story_elapsed_check(3),
+                },
+                {
+                    condition = function() return game.simulation.move_cursor({position = player.position, speed = 0.5}) end
+                },
+                {
+                    condition = story_elapsed_check(1),
+                    action = function()
+                        player.opened = nil
+                        story_jump_to(storage.story, "start")
+                    end
+                }
+            }
+        }
+        tip_story_init(story_table)
+    ]]
+}
+
+simulations.sky = {
+    init = [[
+        --require("__core__/lualib/story")
+        starPositions = {
+            points = {
+                {x = -0.17, y = 0.08},
+                {x = 0.14, y = 0.07},
+                {x = -0.16, y = 0.45},
+                {x = 0.28, y = 0.42},
+                {x = -0.29, y = -0.16},
+                {x = -0.24, y = -0.43},
+                {x = 0.28, y = -0.22},
+                {x = 0.27, y = -0.43}
+            },
+            edges = {
+                {1, 2},
+                {3, 1},
+                {4, 3},
+                {2, 4},
+                {1, 5},
+                {5, 6},
+                {2, 7},
+                {7, 8}
+            }
+        }
+
+        function rndFloat(min, max)
+            return min + math.random() * (max - min)
+        end
+
+        game.simulation.camera_position = {0, 0}
+        game.simulation.camera_zoom = 1
+        surface = game.surfaces[1]
+
+        --player = game.simulation.create_test_player{name = "Colonel O'Neill"}
+        --player.teleport({2, 0})
+        --game.simulation.camera_player_cursor_position = player.position
+        --game.simulation.camera_player = player
+        
+        surface = game.create_surface("kj_sg_sky", {
+            autoplace_settings = {
+                entity = {treat_missing_as_default = false, settings = {}},
+                decorative = {treat_missing_as_default = false, settings = {}},
+            },
+            default_enable_all_autoplace_controls = false,
+            no_enemies_mode = true,
+            peaceful_mode = true,
+        })
+        --surface.generate_with_lab_tiles = true
+        surface.freeze_daytime = true
+        surface.daytime = 0
+        surface.show_clouds = false
+        surface.request_to_generate_chunks({0,0}, 1)
+
+        local tiles = {}
+        for x = -32, 32 do
+            for y = -32, 32 do
+                table.insert(tiles, {name = "kj_sg_sky_tile", position = {x, y}})
+            end
+        end
+        surface.set_tiles(tiles, false)
+
+        for nodeIdx, pos in pairs(starPositions.points) do
+            local star = surface.create_entity{name = "kj_sg_sky_star", position = {20*pos.x, -20*pos.y}, force = "neutral"}
+            local scale = rndFloat(0.5, 1)
+            rendering.draw_animation{
+                animation = "kj_sg_star",
+                orientation = math.random(),
+                x_scale = scale,
+                y_scale = scale,
+                target = star,
+                surface = surface,
+                render_layer = "object",
+                animation_speed = rndFloat(0.15, 0.25),
+                tint = {rndFloat(0.75, 1), rndFloat(0.75, 1), rndFloat(0.75, 1), 1},
+            }
+        end
+    ]]
+}
+
 return simulations
+
+--TODO iris sim geht nicht mehr ingame?
