@@ -11,14 +11,13 @@ data:extend({
 	},
 	{
 		type = "technology",
-		name = "kj_sg_first_connection",
+		name = "kj_sg_first_address",
         icon = "__kj_stargate__/graphics/dhd_icon.png",
         icon_size = 128,
 		effects = {},
 		hidden = true,
 		unit = {count = 1, ingredients = {{"automation-science-pack", 1}}, time = 1},
 	},
-
 })
 
 data:extend({
@@ -73,8 +72,6 @@ data:extend({
 		},
 		prerequisites = {"kj_stargate", "kj_dhd"},
 	},
-
-
 
 	{
 		type = "technology",

@@ -56,7 +56,7 @@ data:extend({
 		order = "sg_gdo",
 		action = "lua",
         associated_control_input = "kj_stargate_gdo",
-        technology_to_unlock = "kj_sg_first_connection",
+        technology_to_unlock = "kj_stargate_iris",
         unavailable_until_unlocked = true,
 		toggleable = false,
         icon = modname.."/graphics/gate_front_iris.png",

@@ -297,6 +297,21 @@ simulations.sky = {
     ]]
 }
 
+simulations.gate = {
+    init = [[
+    ]]
+}
+
+simulations.s_gate = {
+    init = [[
+    ]]
+}
+
+simulations.iris_gate = {
+    init = [[
+    ]]
+}
+
 return simulations
 
 --TODO iris sim geht nicht mehr ingame?

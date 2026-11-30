@@ -610,6 +610,7 @@ function Sky.checkGlyph(forceN, planet, letter, glyphData)
 
         if allSolved then
             if force and force.valid then
+                force.technologies['kj_sg_first_address'].researched = true
                 force.print({"addressDiscovered", {"space-location-name."..planet}})
                 force.play_sound {
                     path = "kj_stargate_found_address",
