@@ -95,6 +95,31 @@ data:extend({
         order = "poo-1",
         subgroup = "kj_dhd_glyphs",
     },
+
+    {
+        type = "virtual-signal",
+        name = "kj_sg_gate_on",
+        icon = modname.."/graphics/gate_front_on.png",
+        icon_size = 128,
+        order = "gate-on",
+        subgroup = "kj_stargate",
+    },
+    {
+        type = "virtual-signal",
+        name = "kj_sg_gate_off",
+        icon = modname.."/graphics/gate_front.png",
+        icon_size = 128,
+        order = "gate-off",
+        subgroup = "kj_stargate",
+    },
+    {
+        type = "virtual-signal",
+        name = "kj_sg_gate_iris",
+        icon = modname.."/graphics/gate_front_iris.png",
+        icon_size = 128,
+        order = "gate-iris",
+        subgroup = "kj_stargate",
+    },
 })
 data:extend({
     {

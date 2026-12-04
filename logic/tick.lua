@@ -332,6 +332,23 @@ function OnNthTickSGates(e)
                             return a.count < b.count
                         end)
 
+                        local signal = receiver.get_signal({type = "virtual", name = "signal-speed"}, 1)
+                        if signal then
+                            if signal == -1 then
+                                gate.detailedCheckup = false
+                            else
+                                gate.detailedCheckup = true
+                            end
+                        else
+                            gate.detailedCheckup = true
+                        end
+                        signal = receiver.get_signal({type = "virtual", name = "signal-alarm"}, 1)
+                        if signal then
+                            gate.notifications = math.max(0, math.min(signal, 2))
+                        else
+                            gate.notifications = 0
+                        end
+
                         for _, signal in ipairs(signals) do
                             local glyph = signal.signal.name:match("^kj_sg_glyph_(.+)$")
 
@@ -359,13 +376,6 @@ function OnNthTickSGates(e)
                                     else
                                         disConnect = -1
                                         break
-                                    end
-                                end
-                                if signal.signal.name == "signal-speed" then
-                                    if signal.count == 1 then
-                                        gate.detailedCheckup = true
-                                    else
-                                        gate.detailedCheckup = false
                                     end
                                 end
                             end
@@ -440,18 +450,27 @@ function OnNthTickSGates(e)
                     util.playSoundOnSurface(gate.entity.surface, gate.pos, "kj_stargate_s_fail")
                 end
 
-                --either address is false or signals changed
                 if receiver.get_signals_changed(1, game.tick - 10) == true then
-                    signal = receiver.get_signal({type = "virtual", name = "signal-speed"}, 1)
+                    local signal = receiver.get_signal({type = "virtual", name = "signal-speed"}, 1)
                     if signal then
-                        if signal == 1 then
-                            gate.detailedCheckup = true
-                        else
+                        if signal == -1 then
                             gate.detailedCheckup = false
+                        else
+                            gate.detailedCheckup = true
                         end
+                    else
+                        gate.detailedCheckup = true
+                    end
+
+                    signal = receiver.get_signal({type = "virtual", name = "signal-alarm"}, 1)
+                    if signal then
+                        gate.notifications = math.max(0, math.min(signal, 2))
+                    else
+                        gate.notifications = 0
                     end
                 end
 
+                --either address is false or signals changed
                 if not success or (gate.travelDirection == "sender" and receiver.get_signal({type = "virtual", name = "kj_sg_glyph_connect"}, 1) == -1) then
                     gate.childs.ringSound.power_switch_state = false
                     gate.entity.minable_flag = true

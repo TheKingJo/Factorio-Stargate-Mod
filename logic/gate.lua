@@ -20,6 +20,7 @@ stargate = {
             end
             Gate.activateGate(thisGate, true)
             Gate.activateGate(otherGate, false)
+            otherGate:ThrowAlert(thisGate.childs.tpArea.force ~= otherGate.childs.tpArea.force)
             thisGate.destination = otherGate
             otherGate.destination = thisGate
 
@@ -231,6 +232,19 @@ stargate = {
         elseif state == "too low" then
             return self.entity.energy < 10^8
         end
+    end,
+
+    ThrowAlert = function(self, forces)
+        if self.manual or self.notifications == 0 or self.notifications == 1 and not forces then return end
+        local message = {"alert_gate_opened", {""}, {"space-location-name."..self.entity.surface.name}}
+        if forces then message = {"alert_gate_opened", {"alert_gate_opened_unsc"}, {"space-location-name."..self.entity.surface.name}} end
+
+        self.childs.tpArea.force.add_custom_alert(
+            self.entity,
+            {type = "virtual", name = "kj_sg_gate_on"},
+            message,
+            true
+        )
     end,
 }
 
@@ -757,26 +771,10 @@ function Gate.gateTransitUnit(gate, unit)
 end
 
 function Gate.OnGateEstablished(gate, surface, player)
-    local childs, force = gate.childs, nil
+    local force
 
     if not player then
-        local wireConsR = childs.poleVisibleRight.get_wire_connector(1)
-        local wireConsL = childs.poleVisibleLeft.get_wire_connector(1)
-
-        if wireConsR.connection_count > 1 then
-            for _, connection in ipairs(wireConsR.connections) do
-                if connection.target.owner ~= childs.poleVisibleMiddle and (childs.iris and connection.target.owner ~= childs.iris) then
-                    force = connection.target.owner.force.name
-                end
-            end
-        end
-        if wireConsL.connection_count > 1 then
-            for _, connection in ipairs(wireConsL.connections) do
-                if connection.target.owner ~= childs.poleVisibleMiddle and (childs.iris and connection.target.owner ~= childs.iris) then
-                    force = connection.target.owner.force.name
-                end
-            end
-        end
+        force = gate.childs.tpArea.force.name
     else
         force = player.force.name
     end

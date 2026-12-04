@@ -55,7 +55,7 @@ function OnBuilt(e)
         local childs = {
             tpArea = surface.create_entity{
                 name = SGNAMES.tpArea,
-                force = "neutral",
+                force = game.players[e.player_index].force,
                 position = util.vector2Add(pos, {x = 0, y = -1.8}),
             },
 
@@ -319,7 +319,8 @@ function OnBuilt(e)
             destination = nil,
             chevrons = chevrons,
             safeToTravel = false,
-            detailedCheckup = false,
+            detailedCheckup = true,
+            notifications = 0,
             travelDirection = "",
         }
         local obj = util.addToGlobal("stargate", entity, content, true)
