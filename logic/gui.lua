@@ -92,7 +92,7 @@ function GUI.GDOTriggered(e, refresh)
     for _, entity in pairs(entities) do
         local gate = storage["stargate"][entity.surface.name][entity.unit_number]
 
-        if gate.active and gate.destination and not gate.destination.manual then
+        if gate.active and gate.destination and not gate.destination.manual and gate.destination.childs.iris then
             gates[gate.destination.childs.iris.unit_number] = gate.destination
         end
     end
