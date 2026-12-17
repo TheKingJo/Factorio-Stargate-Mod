@@ -301,7 +301,6 @@ function OnBuilt(e)
         end
         wireConsM[1].connect_to(wireConsSR)
         wireConsM[2].connect_to(wireConsSS)
-        --TODO either make quality fixed requisite or make this feature optional
 
         local content = {
             destAddress = {},
@@ -504,14 +503,6 @@ function OnRemoved(e)
                 tile.name = "refined-concrete"
             end
             ent.surface.set_tiles(gate.oldTiles)
-        end
-
-        if gate.childs.iris then
-            --[[local player = game.players[e.player_index]
-            if player and player.valid then
-                player.insert({name = SGNAMES.iris, count = 1})
-            end]]
-            --TODO place iris item on the ground IF gate is not being fully destroyed by damage
         end
         util.removeFromGlobal("stargate", ent)
 
@@ -740,6 +731,66 @@ function OnSurfaceCreated(e)
     for _, force in pairs(game.forces) do
         util.forceSurfaceSetup(force, surface)
         GUI.RefreshAllAddBks(force.name, surface)
+    end
+end
+
+function OnPreSurfaceDeleted(e)
+    Sky.OnPreSurfaceDeleted(e)
+    local surface = game.surfaces[e.surface_index]
+    if not surface or util.isSkySurface(surface) then return end
+    local sName = surface.name
+
+    if storage.stargate and storage.stargate[sName] then
+        for id, gate in pairs(storage.stargate[sName]) do
+            if gate.destination then
+                local destId = gate.destination.id
+                gate:Disconnect(true)
+                storage.tasks.activeGates[destId] = nil
+            end
+
+            storage.tasks.activeGates[id] = nil
+            storage.tasks.eventHorizons[id] = nil
+            storage.tasks.delayedTurnOffs[id] = nil
+            storage.tasks.signaledGates[id] = nil
+
+            if gate.childs then
+                if gate.childs.poleVisibleRight and gate.childs.poleVisibleRight.valid then
+                    storage.electricPoles[gate.childs.poleVisibleRight.unit_number] = nil
+                end
+                if gate.childs.poleVisibleLeft and gate.childs.poleVisibleLeft.valid then
+                    storage.electricPoles[gate.childs.poleVisibleLeft.unit_number] = nil
+                end
+                if gate.childs.iris and gate.childs.iris.valid then
+                    storage.irisedGates[gate.childs.iris.unit_number] = nil
+                end
+            end
+        end
+        storage.stargate[sName] = nil
+    end
+
+    if storage.dhd and storage.dhd[sName] then
+        for id, dhd in pairs(storage.dhd[sName]) do
+            dhd:CloseGUIs()
+            storage.tasks.busyDhds[id] = nil
+        end
+        storage.dhd[sName] = nil
+    end
+
+    if storage.autoGenGates then
+        storage.autoGenGates[sName] = nil
+    end
+
+    if storage.addresses then
+        storage.addresses[sName] = nil
+    end
+
+    if storage.addressBook then
+        for forceName, forceBook in pairs(storage.addressBook) do
+            if forceBook[sName] ~= nil then
+                forceBook[sName] = nil
+                GUI.RefreshAllAddBks(forceName)
+            end
+        end
     end
 end
 

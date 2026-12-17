@@ -439,7 +439,7 @@ function handlers.gdo_send_code(event)
             value = {
                 type = "entity",
                 name = SGNAMES.iris,
-                quality = QUALITIES[1],
+                quality = "normal",
                 comparator = "=",
             },
             min = -1,

@@ -126,8 +126,11 @@ stargate = {
         local ssControl = self.childs.signalSender.get_control_behavior()
         table.insert(self.recentAddresses, 1, addressOverride or self.destAddress)
 
-        if #self.recentAddresses > 5 then
-            for i = 6, #self.recentAddresses do
+        local hasQuality = script.feature_flags.quality == true
+        local maxEntries = hasQuality and #QUALITIES or 1
+
+        if #self.recentAddresses > maxEntries then
+            for i = #self.recentAddresses, maxEntries + 1, -1 do
                 table.remove(self.recentAddresses, i)
             end
         end
@@ -138,6 +141,9 @@ stargate = {
         end
 
         for i, address in ipairs(self.recentAddresses) do
+            local quality = hasQuality and QUALITIES[i] or "normal"
+            if not prototypes.quality[quality] then break end
+
             local section = ssControl.add_section()
             for j, char in ipairs(address) do
                 if char == "poo" then
@@ -147,7 +153,7 @@ stargate = {
                     value = {
                         type = "virtual",
                         name = "kj_sg_glyph_"..char,
-                        quality = QUALITIES[i],
+                        quality = quality,
                         comparator = "=",
                     },
                     min = j,
@@ -528,19 +534,18 @@ function Gate.deactivateGate(gate, override)
     if override then
         gate.safeToTravel = false
         gate.destination = nil
-    else
+    end
+    if gate.valid then
         util.playSoundOnSurface(gate.entity.surface, gate.pos, "kj_stargate_close")
 
-        if gate.safeToTravel == true then
-            gate.childs.eHShort = gate.entity.surface.create_entity {
-                name = "kj_stargate_eventHorizon_short",
-                position = util.vector2Add(gate.pos, {x = 0, y = (gate.manual and 0.5 or 0.45)}),
-            }
-            gate.childs.wooshBckw = gate.entity.surface.create_entity {
-                name = "kj_stargate_eventHorizon_woosh_backward",
-                position = util.vector2Add(gate.pos, {x = 0, y = (gate.manual and 0.5 or 0.45)}),
-            }
-        end
+        gate.childs.eHShort = gate.entity.surface.create_entity {
+            name = "kj_stargate_eventHorizon_short",
+            position = util.vector2Add(gate.pos, {x = 0, y = (gate.manual and 0.5 or 0.45)}),
+        }
+        gate.childs.wooshBckw = gate.entity.surface.create_entity {
+            name = "kj_stargate_eventHorizon_woosh_backward",
+            position = util.vector2Add(gate.pos, {x = 0, y = (gate.manual and 0.5 or 0.45)}),
+        }
 
         --check for already existing turnoffs, so it doesn't get edged to eternity in case of an error
         local tick = game.tick

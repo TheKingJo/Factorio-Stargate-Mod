@@ -108,10 +108,24 @@ function Sky.getArea(force, planet)
         alignment = "center",
     }
 
-    local glyphs
+    local glyphs, attempts = nil, 0
     repeat
+        attempts = attempts + 1
         glyphs = util.poissonDiskSampling(area.area, 25, 15)
-    until #glyphs >= 6
+    until #glyphs >= 6 or attempts >= 10
+
+    if #glyphs < 6 then --fallback: midpoints of the 6 horizontal inner chunk edges
+        glyphs = {}
+
+        for cy = 1, 2 do
+            for cx = 0, 2 do
+                table.insert(glyphs, {
+                    x = lt.x + (cx + 0.5) * CHUNK,
+                    y = lt.y + cy * CHUNK,
+                })
+            end
+        end
+    end
     game.print(#glyphs.." glyph positions found")
 
     local address = util.stringToArray(storage.addresses[planet].string)
@@ -400,17 +414,16 @@ function Sky.OnPreSurfaceDeleted(e)
         return
     end
 
-    --TODO löscht das hier einfach alles wenn eine surface gelöscht wird??
-
     for playerIndex, session in pairs(storage.sky.sessions) do
         if session.area.planet == surface.name then Sky.exit(playerIndex) end
     end
 
     for forceN, planetAreas in pairs(storage.sky.planetAreas) do
-        if planetAreas[surface.name] then
-            destroyArea(planetAreas[surface.name])
+        local area = planetAreas[surface.name]
+        if area then
+            destroyArea(area)
             planetAreas[surface.name] = nil
-            game.forces[forceN].clear_chart(Sky.getSurface(false))
+            unchartArea(game.forces[forceN], area)
         end
     end
 end
@@ -666,10 +679,6 @@ end
 --------------------------------------------------------------------------------
 --Debugging
 --------------------------------------------------------------------------------
-
---TODO poisson verteilung der positionen der glyphen im areal
--- mindestabstand, auch vom rand. suchen bis kombination gefunden
--- ansonsten fallback mit kanten der oberen und unteren drei mit mitte
 
 function Sky.registerCommands()
     --/sky - view the sky area of the planet the player physically on

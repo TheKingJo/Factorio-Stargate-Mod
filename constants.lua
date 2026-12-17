@@ -38,13 +38,16 @@ skyNames = {
     radar = "kj_sg_sky_radar",
     observatory = "kj_observatory",
 }
-QUALITIES = {
-    "normal",
-    "uncommon",
-    "rare",
-    "epic",
-    "legendary",
-}
+QUALITIES = {}
+if prototypes and prototypes.quality and prototypes.quality["normal"] then
+    local q = prototypes.quality["normal"]
+    while q do
+        table.insert(QUALITIES, q.name)
+        q = q.next
+    end
+else
+    QUALITIES[1] = "normal"
+end
 entOffY = {
     stargate = 0.33,
     dhd = 0,

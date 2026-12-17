@@ -1119,5 +1119,3 @@ simulations.iris_gate = {
 }
 
 return simulations
-
---TODO iris sim broken ingame?
