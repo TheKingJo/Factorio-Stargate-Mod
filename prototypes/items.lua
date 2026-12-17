@@ -1,4 +1,5 @@
 local modname = "__kj_stargate__"
+local simulations = require("prototypes.simulations")
 data:extend({
     {
         type = "item-group",
@@ -26,6 +27,7 @@ data:extend({
         icon = modname.."/graphics/iris_icon.png",
         --place_result = "kj_stargate_iris",
         icon_size = 128,
+        factoriopedia_simulation = simulations.iris,
         subgroup = "transport",
         order = "1",
         --inventory_move_sound = item_sounds.vehicle_inventory_move,

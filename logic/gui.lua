@@ -83,8 +83,8 @@ end
 
 function GUI.GDOTriggered(e, refresh)
     local player, gates = game.players[e.player_index], {}
-    local entities = game.surfaces[player.surface_index].find_entities_filtered{
-        position = player.position,
+    local entities = game.surfaces[player.physical_surface_index].find_entities_filtered{
+        position = player.physical_position,
         radius = 10,
         name = {SGNAMES.entity, SGNAMES.entitySignaled}
     }
