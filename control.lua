@@ -91,7 +91,7 @@ commands.add_command("rotate", nil, function(command)
 end)
 
 script.on_load(OnLoad)
-script.on_configuration_changed(InitStorage)
+script.on_configuration_changed(OnConfigurationChanged)
 script.on_event(defines.events.on_runtime_mod_setting_changed, OnConfig)
 
 script.on_event(defines.events.on_built_entity, OnBuilt)

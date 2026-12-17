@@ -725,12 +725,11 @@ end
 
 function OnSurfaceCreated(e)
     local surface = game.surfaces[e.surface_index]
-    if util.isSkySurface(surface) then return end
-    Address.addAddressToGlobal(surface, Address.generateAddress(surface))
+    if util.isSkySurface(surface) or not surface.planet then return end
 
     for _, force in pairs(game.forces) do
-        util.forceSurfaceSetup(force, surface)
-        GUI.RefreshAllAddBks(force.name, surface)
+        util.forceSurfaceSetup(force, surface.name)
+        GUI.RefreshAllAddBks(force.name)
     end
 end
 
@@ -779,27 +778,14 @@ function OnPreSurfaceDeleted(e)
     if storage.autoGenGates then
         storage.autoGenGates[sName] = nil
     end
-
-    if storage.addresses then
-        storage.addresses[sName] = nil
-    end
-
-    if storage.addressBook then
-        for forceName, forceBook in pairs(storage.addressBook) do
-            if forceBook[sName] ~= nil then
-                forceBook[sName] = nil
-                GUI.RefreshAllAddBks(forceName)
-            end
-        end
-    end
 end
 
 function OnForceCreated(e)
     Sky.OnForceCreated(e)
     local force = e.force
 
-    for _, surface in pairs(game.surfaces) do
-        util.forceSurfaceSetup(force, surface)
+    for planetName, _ in pairs(game.planets) do
+        util.forceSurfaceSetup(force, planetName)
     end
 end
 
@@ -812,5 +798,5 @@ function OnPlayerChangedSurface(e)
     Sky.OnPlayerChangedSurface(e)
     if not e.surface_index then return end
     local player = game.players[e.player_index]
-    util.forceSurfaceSetup(player.force, player.surface)
+    util.forceSurfaceSetup(player.force, player.surface.name)
 end

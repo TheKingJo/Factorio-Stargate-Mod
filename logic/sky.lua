@@ -606,7 +606,7 @@ function Sky.checkGlyph(forceN, planet, letter, glyphData)
         force.print({"glyphDiscovered", {"glyph_"..letter}, {"space-location-name."..planet}})
     end
 
-    util.forceSurfaceSetup(force, game.surfaces[planet], 2, letter)
+    util.forceSurfaceSetup(force, game.surfaces[planet].name, 2, letter)
     GUI.RefreshAllAddBks(forceN, planet, storage.addressBook[forceN][planet])
 
     --check if all 6 glyphs of this planet are solved

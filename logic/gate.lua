@@ -391,14 +391,14 @@ dhd = {
 Gate = {}
 Address = {}
 
-function Address.addAddressToGlobal(surface, address)
-    if surface.platform then return end
-    storage.addresses[surface.name] = storage.addresses[surface.name] or {string = address, table = util.stringToDict(address)}
+function Address.addAddressToGlobal(planetName, address)
+    if not game.planets[planetName] then return end
+    storage.addresses[planetName] = storage.addresses[planetName] or {string = address, table = util.stringToDict(address)}
 end
 
 function Address.checkForAddressInGlobal(address)
-    for _, address in pairs(storage.addresses) do
-        if address.string == address then
+    for _, entry in pairs(storage.addresses) do
+        if entry.string == address then
             return true
         end
     end
@@ -476,17 +476,17 @@ function Address.checkForPocketDimAddressInGlobal(address)
     return false, nil
 end
 
-function Address.generateAddress(surface)
+function Address.generateAddress(planetName)
     --setting up rng
-    local mapSeed = surface.map_gen_settings.seed
+    local mapSeed = game.default_map_gen_settings.seed
     local hash, resultString = "", ""
     local generator
     local result, used = {}, {}
 
     repeat
-        hash = util.hashFnv1a(mapSeed..surface.name..hash)
+        hash = util.hashFnv1a(mapSeed..planetName..hash)
         generator = game.create_random_generator(hash)
-        game.print(surface.name.. " - Game Seed: "..mapSeed.." - Custom Seed: "..hash)
+        game.print(planetName.. " - Game Seed: "..mapSeed.." - Custom Seed: "..hash)
 
         for i = 1, 6 do
             local char
@@ -505,6 +505,77 @@ function Address.generateAddress(surface)
     return resultString
 end
 
+--syncs storage.addresses, addressBooks with all currently existing game.planets
+--removes addresses/connections of planets that no longer exist, and generates addresses for newly added planets
+function Address.syncPlanets()
+    --remove addresses, abort active connections for planets/surfaces that no longer exist
+    local removedAny = {}
+    for planetName, _ in pairs(storage.addresses) do
+        if not game.planets[planetName] then
+            if storage.stargate and storage.stargate[planetName] then
+                for id, gate in pairs(storage.stargate[planetName]) do
+                    if gate.destination then
+                        local destId = gate.destination.id
+                        gate:Disconnect(true)
+                        storage.tasks.activeGates[destId] = nil
+                    end
+                    storage.tasks.activeGates[id] = nil
+                    storage.tasks.eventHorizons[id] = nil
+                    storage.tasks.delayedTurnOffs[id] = nil
+                    storage.tasks.signaledGates[id] = nil
+                end
+                storage.stargate[planetName] = nil
+            end
+
+            if storage.dhd and storage.dhd[planetName] then
+                for id, device in pairs(storage.dhd[planetName]) do
+                    device:CloseGUIs()
+                    storage.tasks.busyDhds[id] = nil
+                end
+                storage.dhd[planetName] = nil
+            end
+
+            if storage.autoGenGates then
+                storage.autoGenGates[planetName] = nil
+            end
+
+            storage.addresses[planetName] = nil
+            removedAny[planetName] = true
+        end
+    end
+
+    --clean removed planets from addressBooks
+    if next(removedAny) and storage.addressBook then
+        for force, book in pairs(storage.addressBook) do
+            local changed = false
+            for planetName, _ in pairs(removedAny) do
+                if book[planetName] ~= nil then
+                    book[planetName] = nil
+                    changed = true
+                end
+            end
+            if changed then
+                GUI.RefreshAllAddBks(force)
+            end
+        end
+    end
+
+    --generate addresses for all planets that don't have one yet
+    for planetName, _ in pairs(game.planets) do
+        local isNew = storage.addresses[planetName] == nil
+        if isNew then
+            Address.addAddressToGlobal(planetName, Address.generateAddress(planetName))
+        end
+
+        for _, force in pairs(game.forces) do
+            util.forceSurfaceSetup(force, planetName)
+            if isNew then
+                GUI.RefreshAllAddBks(force.name)
+            end
+        end
+    end
+end
+
 function Gate.deactivateGate(gate, override)
     if gate.dhd then
         gate.dhd:Reset()
@@ -514,7 +585,6 @@ function Gate.deactivateGate(gate, override)
     if gate.animation then
         gate.animation.destroy()
     end
-    gate.entity.minable_flag = true
     gate.active = false
     if not gate.manual then
         gate:SetEnergy("high")
@@ -535,7 +605,9 @@ function Gate.deactivateGate(gate, override)
         gate.safeToTravel = false
         gate.destination = nil
     end
-    if gate.valid then
+    if gate.entity and gate.entity.valid then
+        gate.entity.minable_flag = true
+
         util.playSoundOnSurface(gate.entity.surface, gate.pos, "kj_stargate_close")
 
         gate.childs.eHShort = gate.entity.surface.create_entity {

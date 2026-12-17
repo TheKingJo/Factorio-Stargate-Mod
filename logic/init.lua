@@ -98,19 +98,14 @@ function OnConfig(e)
     end
 end
 
+function OnConfigurationChanged(e)
+    InitStorage()
+    Address.syncPlanets()
+end
+
 function OnInit(e)
     InitStorage()
-    for _, surface in pairs(game.surfaces) do
-        Address.addAddressToGlobal(surface, Address.generateAddress(surface))
-    end
-
-    for _, force in pairs(game.forces) do
-        storage.addressBook[force.name] = storage.addressBook[force.name] or {}
-        for _, surface in pairs(game.surfaces) do
-            util.forceSurfaceSetup(force, surface)
-        end
-    end
-    Sky.initStorage()
+    Address.syncPlanets()
 end
 --[[table models = {
     stargate = {

@@ -500,11 +500,11 @@ function functions.randomSound(name, number)
     return name..math.random(1, number)
 end
 
-function functions.forceSurfaceSetup(force, surface, state, letter)
-    if functions.isSkySurface(surface) then return end
-    if not prototypes.space_location[surface.name] then return end
+function functions.forceSurfaceSetup(force, sName, state, letter)
+    if functions.isSkySurface(sName) then return end
+    if not prototypes.space_location[sName] then return end
     storage.addressBook[force.name] = storage.addressBook[force.name] or {}
-    storage.addressBook[force.name][surface.name] = storage.addressBook[force.name][surface.name] or {status = 0}
+    storage.addressBook[force.name][sName] = storage.addressBook[force.name][sName] or {status = 0}
     --[[{
         status = x,
             0 = locked
@@ -513,19 +513,23 @@ function functions.forceSurfaceSetup(force, surface, state, letter)
             3 = unlocked, address known, address order known
         address = {A, B, ...},
     }]]
-    if force.is_space_location_unlocked(surface.name) then
-        local address = storage.addressBook[force.name][surface.name].address or {}
+    if force.is_space_location_unlocked(sName) then
+        local address = storage.addressBook[force.name][sName].address or {}
         if letter then table.insert(address, letter) end
 
-        storage.addressBook[force.name][surface.name] = {
-            status = math.max(state or 1, storage.addressBook[force.name][surface.name].status),
+        storage.addressBook[force.name][sName] = {
+            status = math.max(state or 1, storage.addressBook[force.name][sName].status),
             address = address,
         }
     end
 end
 
 function functions.isSkySurface(surface)
-    return surface ~= nil and surface.name == skyNames.surface
+    if surface.name then
+        return surface.name == skyNames.surface
+    else
+        return surface == skyNames.surface
+    end
 end
 
 function functions.rndFloat(min, max)
