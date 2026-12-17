@@ -136,6 +136,8 @@ end
     pocketDimAddresses = {
         addresses = {
             {
+                name = "Saas",
+                hostWorld = "nauvis",
                 location = location,
                 string = "ABCDEF",
                 table = {A = true, B = true, ...},

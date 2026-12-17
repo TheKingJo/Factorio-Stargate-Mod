@@ -3,6 +3,7 @@ GUI = {}
 function GUI.AddressBookTriggered(e, refresh)
     local player = game.players[e.player_index]
     local gates = storage.addressBook[player.force.name]
+    local pocketDimAdds = storage.pocketDimAddresses.addresses
     local gui, refs = player.gui.screen.addBk, nil
 
     if not gui then
@@ -13,45 +14,41 @@ function GUI.AddressBookTriggered(e, refresh)
         table.insert(storage.openGUIs.AddBk, gui)
     else
         gui.visible = true
-        refs = {gates = gui.children[2].children[1].children[1].children[1].gates}
+        refs = {gatesIntra = gui.children[2].children[1].children[1].children[2].gatesIntra,
+                gatesExtra = gui.children[2].children[1].children[2].children[2].gatesExtra}
         if refresh and refresh == true then
             local surface = e.surface
-            local ogIndex = refs.gates[surface].get_index_in_parent()
+            local ogIndex = refs.gatesIntra[surface].get_index_in_parent()
 
-            refs.gates[surface].destroy()
-            local newSurface = glib.add(refs.gates, sg_guis.addBk_address(surface, e.state))
+            refs.gatesIntra[surface].destroy()
+            local newSurface = glib.add(refs.gatesIntra, sg_guis.addBk_address(surface, e.state))
             local current_index = newSurface.get_index_in_parent()
 
             while current_index > ogIndex do
-                refs.gates.swap_children(current_index, current_index - 1)
+                refs.gatesIntra.swap_children(current_index, current_index - 1)
                 current_index = current_index - 1
             end
         else
-            refs.gates.clear()
+            refs.gatesIntra.clear()
+            refs.gatesExtra.clear()
         end
     end
 
-    if refs and refs.gates and not refresh then
-        local count = 0
+    if refs and refs.gatesIntra and refs.gatesExtra and not refresh then
+        local countIntra, countExtra = 0, 0
+
         for surfaceN, surface in pairs(gates) do
             if surface.status > 0 then
-                glib.add(refs.gates, sg_guis.addBk_address(surfaceN, surface))
-                count = count + 1
+                glib.add(refs.gatesIntra, sg_guis.addBk_address(surfaceN, surface))
+                countIntra = countIntra + 1
             end
         end
-        if count == 0 then
-            glib.add(refs.gates, {
-                args = {type = "frame", style = "bordered_frame"},
-                style_mods = {horizontal_align = "left"},
-                children = {{
-                    args = {type = "flow", direction = "horizontal"},
-                    style_mods = {horizontally_stretchable = true, horizontal_align = "center"},
-                    children = {{
-                        args = {type = "label", style = "frame_title", caption = {"addBk_empty"}},
-                    }}
-                }}
-            })
+        for _, address in ipairs(pocketDimAdds) do
+            glib.add(refs.gatesExtra, sg_guis.addBk_addressExtra(address))
+            countExtra = countExtra + 1
         end
+        if countIntra == 0 then glib.add(refs.gatesIntra, sg_guis.addBk_addressEmpty()) end
+        if countExtra == 0 then glib.add(refs.gatesExtra, sg_guis.addBk_addressEmpty()) end
     end
 end
 

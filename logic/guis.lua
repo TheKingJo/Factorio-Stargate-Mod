@@ -251,6 +251,15 @@ function guis.gdo_code(irisID, code) --ABDEF
     }
 end
 
+function handlers.pin(event)
+    local player = game.get_player(event.player_index)
+    if event.element.toggled then
+        player.opened = nil
+    else
+        player.opened = event.element.parent.parent
+    end
+end
+
 function guis.addBk_frame() --addBk
     return {
         args = {type = "frame", name = "addBk", direction = "vertical"},
@@ -279,33 +288,56 @@ function guis.addBk_frame() --addBk
             {
                 args = {type = "frame", style = "inside_shallow_frame"},
                 children = {{
-                    args = {type = "flow", direction = "vertical"},
-                    style_mods = {vertical_spacing = 10},
+                    args = {type = "flow", direction = "horizontal"},
+                    --style_mods = {vertical_spacing = 10},
                     children = {{
-                        args = {type = "frame", style = "filter_frame"},
-                        style_mods = {natural_height = 50},
-                        children = {{
-                            args = {type = "scroll-pane", style = "deep_scroll_pane", horizontal_scroll_policy = "never"},
-                            style_mods = {horizontally_stretchable = true},
-                            children = {{
-                                args = {type = "flow", name = "gates", direction = "vertical"},
+                            args = {type = "frame", style = "filter_frame", direction = "vertical"},
+                            style_mods = {natural_height = 50},
+                            children = {
+                                {
+                                    args = {type = "flow"},
+                                    children = {{args = {type = "label", caption = "Intrasolar", style = "frame_title", ignored_by_interaction = true}}},
+                                }, {
+                                args = {type = "scroll-pane", style = "deep_scroll_pane", horizontal_scroll_policy = "never"},
                                 style_mods = {horizontally_stretchable = true},
+                                children = {{
+                                    args = {type = "flow", name = "gatesIntra", direction = "vertical"},
+                                    style_mods = {horizontally_stretchable = true},
+                                }},
                             }},
-                        }},
-                    }},
+                        }, {
+                            args = {type = "frame", style = "filter_frame", direction = "vertical"},
+                            style_mods = {natural_height = 50},
+                            children = {
+                                {
+                                    args = {type = "flow"},
+                                    children = {{args = {type = "label", caption = "Extrasolar", style = "frame_title", ignored_by_interaction = true}}},
+                                }, {
+                                args = {type = "scroll-pane", style = "deep_scroll_pane", horizontal_scroll_policy = "never"},
+                                style_mods = {horizontally_stretchable = true},
+                                children = {{
+                                    args = {type = "flow", name = "gatesExtra", direction = "vertical"},
+                                    style_mods = {horizontally_stretchable = true},
+                                }},
+                            }},
+                        }
+                    },
                 }}
             }
         }
     }
 end
 
-function handlers.pin(event)
-    local player = game.get_player(event.player_index)
-    if event.element.toggled then
-        player.opened = nil
-    else
-        player.opened = event.element.parent.parent
-    end
+function guis.addBk_addressEmpty()
+    return {
+        args = {type = "frame", style = "bordered_frame"},
+        style_mods = {horizontal_align = "left"},
+        children = {{
+            args = {type = "flow", direction = "horizontal"},
+            style_mods = {horizontally_stretchable = true, horizontal_align = "center"},
+            children = {{args = {type = "label", style = "frame_title", caption = {"addBk_empty"}}}}
+        }}
+    }
 end
 
 function guis.addBk_address(surface, addState) --surface
@@ -351,13 +383,69 @@ function guis.addBk_address(surface, addState) --surface
         children = {
             {
                 args = {type = "flow", direction = "horizontal"},
-                style_mods = {horizontally_stretchable = true},
+                style_mods = {horizontally_stretchable = true, vertical_align = "center"},
                 children = {{
                         args = {type = "sprite", style = "image", sprite = "space-location/"..surface},
                         style_mods = {vertical_align = "center", right_padding = 10},
                     }, {
                         args = {type = "label", style = "frame_title",
-                        caption = {"", {"space-location-name."..surface}, }},
+                        caption = {"", {"space-location-name."..surface}}},
+                        style_mods = {vertical_align = "center", right_padding = 10},
+                    }, element
+                }
+            }
+        },
+    }
+end
+
+function guis.addBk_addressExtra(address)
+    local element, letters, attempts = nil, {}, 0
+    if address.string then
+        attempts = address.attempts
+        for i, letter in ipairs(util.stringToArray(address.string)) do
+            table.insert(letters, {args = {type = "label", style = "frame_title", caption = i}})
+            table.insert(letters, {args = {type = "sprite", style = "image", sprite = "virtual-signal/kj_sg_glyph_"..letter}})
+        end
+    else
+        attempts = #address.attempts
+        for _, letter in ipairs(util.stringToArray(address.attempts[1])) do
+            table.insert(letters, {args = {type = "label", style = "frame_title", caption = "?"}})
+            table.insert(letters, {args = {type = "sprite", style = "image", sprite = "virtual-signal/kj_sg_glyph_"..letter}})
+        end
+    end
+
+    table.insert(letters, {
+        args = {type = "flow", direction = "horizontal"},
+        style_mods = {horizontally_stretchable = true, left_padding = 5},
+        children = {{
+                args = {type = "label", caption = {"", {"addBk_attempts"}, ":"}},
+                style_mods = {vertical_align = "center"},
+            }, {
+                args = {type = "label", caption = attempts},
+                style_mods = {vertical_align = "center"},
+            }
+        }
+    })
+
+    element = {
+        args = {type = "flow", direction = "horizontal"},
+        style_mods = {horizontally_stretchable = true, vertical_align = "center"},
+        children = letters
+    }
+
+    return {
+        args = {type = "frame", name = surface, style = "bordered_frame"},
+        style_mods = {horizontal_align = "left", horizontally_stretchable = true},
+        children = {
+            {
+                args = {type = "flow", direction = "horizontal"},
+                style_mods = {horizontally_stretchable = true, vertical_align = "center"},
+                children = {{
+                        args = {type = "sprite", style = "image", sprite = "space-location/"..(address.hostWorld or "nauvis")},
+                        style_mods = {vertical_align = "center", right_padding = 10},
+                    }, {
+                        args = {type = "label", style = "frame_title",
+                        caption = address.name or "Saas"}, --TODO mit echtem namen ersetzen
                         style_mods = {vertical_align = "center", right_padding = 10},
                     }, element
                 }

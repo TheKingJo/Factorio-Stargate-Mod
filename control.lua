@@ -18,6 +18,11 @@ if script.active_mods["kj_vehicles"] then
 end
 --seed: 163867536
 
+commands.add_command("wipePD", nil, function(command)
+    storage.pocketDimAddresses = nil
+    InitStorage()
+end)
+
 commands.add_command("updateAddressBooks", nil, function(command)
     if command.parameter == nil then return end
     local state = tonumber(command.parameter)
