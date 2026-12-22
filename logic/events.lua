@@ -31,6 +31,7 @@ end
 function OnBuilt(e)
 	local ent = e.entity
     if not ent.valid then return end
+    if Pocket.blockRadar(e) then return end
     --game.print("Placed "..ent.name)
 
 	if ent.name == SGNAMES.placementSignaled or ent.name == SGNAMES.placementSignaledIris then --signaled stargate placed / iris
@@ -635,8 +636,14 @@ function OnDamaged(e)
     end
 end
 
+function OnPlayerGone(e)
+    Sky.OnPlayerGone(e)
+    Pocket.OnPlayerGone(e)
+end
+
 function OnPlayerDied(e)
     Sky.OnPlayerGone(e)
+    Pocket.OnPlayerGone(e)
     local player = game.players[e.player_index]
     local gui = player.gui.screen.gdo
     if gui then
@@ -669,6 +676,7 @@ function OnPlayerChangedPos(e)
 end
 
 function OnPlayerChangedForce(e)
+    Pocket.OnPlayerChangedForce(e)
     local gui = game.players[e.player_index].gui.screen.addBk
     if gui then
         gui.destroy()
@@ -800,6 +808,7 @@ end
 
 function OnPlayerChangedSurface(e)
     Sky.OnPlayerChangedSurface(e)
+    Pocket.OnPlayerChangedSurface(e)
     if not e.surface_index then return end
     local player = game.players[e.player_index]
     util.forceSurfaceSetup(player.force, player.surface.name)

@@ -452,7 +452,8 @@ function Address.findOrMakePocketDimension(address, forceN)
         table.insert(addresses, {
             table = util.stringToDict(address),
             attempts = {address},
-            forces = {[forceN] = true}
+            forces = {[forceN] = true},
+            name = "PD-"..(#storage.pocketDimAddresses.addresses + 1)
         })
         local add = addresses[#addresses]
 

@@ -40,3 +40,23 @@ for _, dmgType in pairs(data.raw["damage-type"]) do
     })
     ::continue::
 end
+
+--assign soundtracks of all vanilla planets to the pocket dimension surface
+local vanillaPlanets = {nauvis = true, vulcanus = true, fulgora = true, gleba = true, aquilo = true}
+
+for _, track in pairs(data.raw["ambient-sound"] or {}) do
+    if (track.track_type == "main-track" or track.track_type == "interlude") and not track.play_on_all_surfaces then
+        local match = false
+
+        if track.planets then
+            for _, planet in pairs(track.planets) do
+                if vanillaPlanets[planet] then match = true break end
+            end
+        end
+
+        if match then
+            track.surface_names = track.surface_names or {}
+            table.insert(track.surface_names, "kj_sg_pocket")
+        end
+    end
+end

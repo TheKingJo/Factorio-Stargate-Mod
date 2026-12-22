@@ -441,7 +441,7 @@ function guis.addBk_addressExtra(address)
                 args = {type = "flow", direction = "horizontal"},
                 style_mods = {horizontally_stretchable = true, vertical_align = "center"},
                 children = {{
-                        args = {type = "sprite", style = "image", sprite = "space-location/"..(address.hostWorld or "nauvis")},
+                        args = {type = "sprite", style = "image", sprite = "space-location/"..(address.hostWorld or "solar-system-edge")},
                         style_mods = {vertical_align = "center", right_padding = 10},
                     }, {
                         args = {type = "label", style = "frame_title",
