@@ -44,8 +44,10 @@ function GUI.AddressBookTriggered(e, refresh)
             end
         end
         for _, address in ipairs(pocketDimAdds) do
-            glib.add(refs.gatesExtra, sg_guis.addBk_addressExtra(address))
-            countExtra = countExtra + 1
+            if address.forces[player.force.name] then
+                glib.add(refs.gatesExtra, sg_guis.addBk_addressExtra(address))
+                countExtra = countExtra + 1
+            end
         end
         if countIntra == 0 then glib.add(refs.gatesIntra, sg_guis.addBk_addressEmpty()) end
         if countExtra == 0 then glib.add(refs.gatesExtra, sg_guis.addBk_addressEmpty()) end

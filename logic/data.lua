@@ -329,7 +329,7 @@ dhd = {
 
         --check for pocket dim gates
         if not result then
-            local pocketDimGate = Address.findOrMakePocketDimension(string.sub(selfAddress, 1, 6))
+            local pocketDimGate = Address.findOrMakePocketDimension(string.sub(selfAddress, 1, 6), player.force.name)
             if pocketDimGate then
                 game.print("Pocket Dim Gate found")
                 self.stargate:Connect(pocketDimGate, player)
@@ -406,11 +406,12 @@ function Address.checkForAddressInGlobal(address)
     return Address.checkForPocketDimAddressInGlobal(address)
 end
 
-function Address.findOrMakePocketDimension(address)
+function Address.findOrMakePocketDimension(address, forceN)
     local addFound, pocketAddress = Address.checkForPocketDimAddressInGlobal(address)
 
     if addFound and pocketAddress then --pocket dim area with that address exist
         if pocketAddress.location and pocketAddress.location.gate then
+            pocketAddress.forces[forceN] = true
             return --pocketAddress.location.gate
         else --only attempts have been made
             local found = false
@@ -428,6 +429,7 @@ function Address.findOrMakePocketDimension(address)
                     pocketAddress.string = address
                     pocketAddress.attempts = #pocketAddress.attempts
                     pocketAddress.location = {gate = true}
+                    pocketAddress.forces[forceN] = true
                     --TODO create pocket dim area
                     game.print("A new pocket dimension has been created/found!")
                     --return gate
@@ -441,14 +443,15 @@ function Address.findOrMakePocketDimension(address)
         table.insert(addresses, {
             table = util.stringToDict(address),
             attempts = {address},
+            forces = {[forceN] = true}
         })
-        local address = addresses[#addresses]
+        local add = addresses[#addresses]
 
         local chance = math.random(1000)
         --game.print("Chance: "..chance)
         if chance <= 15 then --1.4% chance of success
-            address.string = address
-            address.attempts = #address.attempts
+            add.string = address
+            add.attempts = #add.attempts
             --TODO create pocket dim area
             game.print("A new pocket dimension has been created/found!")
             --return gate

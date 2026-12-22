@@ -2,7 +2,7 @@ if script.active_mods["gvv"] then require("__gvv__.gvv")() end
 util = require("utils")
 require("constants")
 require("util")
-require("logic.gate")
+require("logic.data")
 require("logic.events")
 require("logic.GUI")
 require("logic.tick")
@@ -18,7 +18,19 @@ if script.active_mods["kj_vehicles"] then
 end
 --seed: 163867536
 
-commands.add_command("wipePD", nil, function(command)
+commands.add_command("forcesPD", nil, function(command)
+    for _, address in pairs(storage.pocketDimAddresses.addresses) do
+        if not address.forces then
+            if command.parameter then
+                address.forces = {[command.parameter] = true}
+            else
+                address.forces = {}
+            end
+        end
+    end
+end)
+
+commands.add_command("wipePD", nil, function()
     storage.pocketDimAddresses = nil
     InitStorage()
 end)

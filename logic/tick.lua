@@ -262,7 +262,7 @@ function OnNthTickSGateDialing(e)
 
                     --check pocket dimension addresses
                     if not success then
-                        local pocketDimGate = Address.findOrMakePocketDimension(string.sub(task.gate:GetDestAddress(), 1, 6))
+                        local pocketDimGate = Address.findOrMakePocketDimension(string.sub(task.gate:GetDestAddress(), 1, 6), task.gate.childs.tpArea.force.name)
                         if pocketDimGate then
                             game.print("Pocket Dim Gate found")
                             if task.gate:Connect(pocketDimGate) then
@@ -354,15 +354,19 @@ function OnNthTickSGates(e)
 
                             if charLookup[glyph] ~= nil then --signal is a glyph
                                 if letterIndex == signal.count then --glyph has correct count
-                                    if glyph ~= "poo_"..POO[surfaceName] then --glyph is a letter, gets concat to address
+                                    if string.sub(glyph, 1, 4) == "poo_" then
+                                        if glyph == "poo_"..POO[surfaceName] then
+                                            if letterIndex == 7 and tonumber(glyph:match("_(%d+)$")) == POO[surfaceName] then --is poo glyph same as surface
+                                                pooGlyphID = POO[surfaceName]
+                                                table.insert(addressLetters, "poo")
+                                                successful = true
+                                            end
+                                        else
+                                            break --other poo glyph inside address
+                                        end
+                                    else --glyph is a letter, gets concat to address
                                         table.insert(addressLetters, glyph)
                                         address = address..glyph
-                                    else
-                                        if letterIndex == 7 and tonumber(glyph:match("_(%d+)$")) == POO[surfaceName] then --is poo glyph same as surface
-                                            pooGlyphID = POO[surfaceName]
-                                            table.insert(addressLetters, "poo")
-                                            successful = true
-                                        end
                                     end
 
                                     letterIndex = letterIndex + 1

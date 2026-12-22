@@ -136,7 +136,8 @@ end
                 location = location,
                 string = "ABCDEF",
                 table = {A = true, B = true, ...},
-                attempts = {"ABCDEF", "ACBDEF"}
+                attempts = {"ABCDEF", "ACBDEF"},
+                forces = {player = true},
             },
         }
         locations = {
