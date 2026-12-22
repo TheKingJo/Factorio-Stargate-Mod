@@ -92,6 +92,8 @@ function OnTick(e)
             end
         end
     end
+
+    Pocket.processGenQueue()
 end
 
 --2
@@ -264,7 +266,6 @@ function OnNthTickSGateDialing(e)
                     if not success then
                         local pocketDimGate = Address.findOrMakePocketDimension(string.sub(task.gate:GetDestAddress(), 1, 6), task.gate.childs.tpArea.force.name)
                         if pocketDimGate and pocketDimGate ~= task.gate then
-                            game.print("Pocket Dim Gate found")
                             if task.gate:Connect(pocketDimGate) then
                                 success = true
                             end

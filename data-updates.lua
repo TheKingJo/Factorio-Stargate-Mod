@@ -60,3 +60,10 @@ for _, track in pairs(data.raw["ambient-sound"] or {}) do
         end
     end
 end
+
+--allow out-of-map to be selected via map_gen_settings (probability -inf so it never spawns unless explicitly overridden)
+if data.raw.tile["out-of-map"] and not data.raw.tile["out-of-map"].autoplace then
+    data.raw.tile["out-of-map"].autoplace = {
+        probability_expression = "-inf",
+    }
+end

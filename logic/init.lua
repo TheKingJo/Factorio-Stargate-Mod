@@ -24,6 +24,7 @@ function InitStorage()
         delayedSounds = true,
         delayedTurnOffs = true,
         signaledGates = true,
+        pocketGen = true,
     }
     for prop, value in pairs(properties) do
         if value == true then

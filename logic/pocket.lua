@@ -1,5 +1,5 @@
---pocket dimensions (exosolar planets) on one shared hidden surface
---each discovered pocket dimension gets an isolated rounded island (radius 3 chunks)
+--pocket dimensions (exoplanets) on one shared hidden surface
+--each discovered pocket dimension gets an isolated rounded island
 --generated with the map_gen_settings of a random vanilla host planet, surrounded by out-of-map buffer chunks
 
 Pocket = {}
@@ -9,18 +9,32 @@ local RADIUS_CHUNKS = 14
 local RADIUS_TILES = RADIUS_CHUNKS * CHUNK
 local BUFFER_CHUNKS = 10
 local STRIDE_CHUNKS = RADIUS_CHUNKS * 2 + 1 + BUFFER_CHUNKS
+local CHUNKS_PER_TICK = 4
+
+local VOID_MAP_GEN_SETTINGS = {
+    default_enable_all_autoplace_controls = false,
+    property_expression_names = {
+        ["tile:out-of-map:probability"] = "1",
+    },
+    autoplace_settings = {
+        tile = {
+            treat_missing_as_default = false,
+            settings = {
+                ["out-of-map"] = {},
+            },
+        },
+        entity = {treat_missing_as_default = false, settings = {}},
+        decorative = {treat_missing_as_default = false, settings = {}},
+    },
+    cliff_settings = {richness = 0},
+    no_enemies_mode = true,
+}
 
 function Pocket.getSurface(create)
     local surface = game.surfaces[pocketNames.surface]
     if surface or not create then return surface end
 
-    surface = game.create_surface(pocketNames.surface, {
-        default_enable_all_autoplace_controls = false,
-        autoplace_settings = {
-            entity = {treat_missing_as_default = false, settings = {}},
-            decorative = {treat_missing_as_default = false, settings = {}},
-        },
-    })
+    surface = game.create_surface(pocketNames.surface, VOID_MAP_GEN_SETTINGS)
 
     for _, force in pairs(game.forces) do
         force.set_surface_hidden(surface, true)
@@ -106,13 +120,13 @@ local function isPocketNameUsed(name)
     return false
 end
 
----generates unique procedural planet name styled after given hostWorld (2-4 syllables)
+---unique procedural planet name styled after given hostWorld (2-4 syllables)
 function Pocket.generateName(hostWorld)
     local pool, name = NAME_SYLLABLES[hostWorld] or NAME_SYLLABLES.nauvis, nil
 
     for _ = 1, 30 do
         local parts = {pool.prefix[math.random(#pool.prefix)]}
-        local midCount = math.random(0, 2) --total 2 to 4 syllables
+        local midCount = math.random(0, 2) --2 to 4 syllables in total
         for _ = 1, midCount do
             parts[#parts + 1] = pool.middle[math.random(#pool.middle)]
         end
@@ -163,7 +177,7 @@ local function ensureSolidGround(surface, center, halfW, halfH)
     surface.set_tiles(tiles, true)
 end
 
----generates a new rounded pocket dimension area, spawns an unminable manual gate + DHD, and returns the gate object
+---generates new rounded pocket dimension area, spawns unminable manual gate + DHD, returns the gate object
 function Pocket.createArea(pocketAddress)
     local pd = storage.pocketDimAddresses
     local hostWorld = pickRandomHostWorld()
@@ -182,8 +196,6 @@ function Pocket.createArea(pocketAddress)
         gate = nil,
         dhd = nil,
     }
-
-    --register before chunk generation so OnChunkGenerated knows this area's bounds
     pd.locations[slot] = location
 
     local surface = Pocket.getSurface(true)
@@ -192,10 +204,46 @@ function Pocket.createArea(pocketAddress)
     mgs.seed = math.random(1, 2147483647)
     mgs.starting_points = {center}
 
-    --apply host planet's map_gen_settings and generate all chunks of this island now uncharted
+    --apply host planet's map_gen_settings and generate only the 3x3 center chunks
+    --so the gate and DHD can be placed immediately without a lag spike
     surface.map_gen_settings = mgs
-    surface.request_to_generate_chunks(center, RADIUS_CHUNKS)
+    surface.request_to_generate_chunks(center, 1)
     surface.force_generate_chunk_requests()
+    --reset back to void until the queued background generator runs
+    surface.map_gen_settings = VOID_MAP_GEN_SETTINGS
+
+    --queue all remaining chunks inside the island circle, sorted center-outward
+    local remainingChunks = {}
+    local r2 = RADIUS_CHUNKS * RADIUS_CHUNKS
+    for dx = -RADIUS_CHUNKS, RADIUS_CHUNKS do
+        for dy = -RADIUS_CHUNKS, RADIUS_CHUNKS do
+            if math.abs(dx) > 1 or math.abs(dy) > 1 then
+                local ndx = math.max(0, math.abs(dx) - 0.5)
+                local ndy = math.max(0, math.abs(dy) - 0.5)
+                if ndx * ndx + ndy * ndy <= r2 then
+                    remainingChunks[#remainingChunks + 1] = {
+                        x = chunkCenter.x + dx,
+                        y = chunkCenter.y + dy,
+                        d2 = dx * dx + dy * dy,
+                    }
+                end
+            end
+        end
+    end
+    table.sort(remainingChunks, function(a, b) return a.d2 < b.d2 end)
+
+    storage.tasks.pocketGen = storage.tasks.pocketGen or {} --TODO remove this check later
+    local queue = storage.tasks.pocketGen
+    --if another PD was mid-generation, force it to re-apply its own map_gen_settings next tick
+    if queue[1] then
+        queue[1].mgsApplied = false
+    end
+    queue[#queue + 1] = {
+        mgs = mgs,
+        chunks = remainingChunks,
+        index = 1,
+        mgsApplied = false,
+    }
 
     --find or prepare safe ground for the manual stargate
     local gatePos = surface.find_non_colliding_position(SGNAMES.placement, center, 24, 1)
@@ -224,7 +272,6 @@ function Pocket.createArea(pocketAddress)
         gateObj.pocketLocation = location
     end
 
-    --spawn DHD
     local dhdDesiredPos = {x = gatePos.x + 7, y = gatePos.y + 1.5}
     local dhdPos = surface.find_non_colliding_position(SGNAMES.dhdName, dhdDesiredPos, 10, 0.5)
     if not dhdPos then
@@ -252,6 +299,48 @@ function Pocket.createArea(pocketAddress)
     return gateObj
 end
 
+---processes queued pocket dimension chunk generation spread across ticks
+function Pocket.processGenQueue()
+    local queue = storage.tasks and storage.tasks.pocketGen
+    if not queue or #queue == 0 then return end
+
+    local surface = Pocket.getSurface(false)
+    if not surface then
+        storage.tasks.pocketGen = {}
+
+        return
+    end
+
+    local task = queue[1]
+    if not task.mgsApplied then
+        surface.map_gen_settings = task.mgs
+        task.mgsApplied = true
+    end
+
+    local requested = false
+    for _ = 1, CHUNKS_PER_TICK do
+        local c = task.chunks[task.index]
+        if not c then break end
+        task.index = task.index + 1
+
+        if not surface.is_chunk_generated(c) then
+            surface.request_to_generate_chunks({c.x * CHUNK + 16, c.y * CHUNK + 16}, 0)
+            requested = true
+        end
+    end
+
+    if requested then
+        surface.force_generate_chunk_requests()
+    end
+
+    if task.index > #task.chunks then
+        table.remove(queue, 1)
+        if #queue == 0 then
+            surface.map_gen_settings = VOID_MAP_GEN_SETTINGS
+        end
+    end
+end
+
 --------------------------------------------------------------------------------
 --Events
 --------------------------------------------------------------------------------
@@ -263,7 +352,13 @@ function Pocket.OnChunkGenerated(e)
     local loc = getLocationForChunk(e.position)
 
     if not loc then
-        --outside any registered pocket dimension -> wipe to out-of-map buffer
+        --if void map_gen_settings already produced out-of-map, nothing to do
+        if surface.get_tile(lt.x, lt.y).name == "out-of-map" then
+            game.print("s")
+            return
+        end
+
+        --fallback: outside any registered pocket dimension -> wipe to out-of-map
         for _, ent in pairs(surface.find_entities_filtered{area = area}) do
             if ent.valid and ent.type ~= "character" then
                 ent.destroy()
@@ -283,7 +378,7 @@ function Pocket.OnChunkGenerated(e)
         return
     end
 
-    --fast path: check if chunk is completely inside the circle
+    --check if chunk is completely inside the circle
     local r2 = RADIUS_TILES * RADIUS_TILES
     local cx, cy = loc.center.x, loc.center.y
     local c1 = (lt.x - cx)^2 + (lt.y - cy)^2
@@ -429,5 +524,8 @@ function Pocket.OnPreSurfaceDeleted(e)
 
     if util.isPocketSurface(surface) then
         storage.pocketDimAddresses = nil
+        if storage.tasks then
+            storage.tasks.pocketGen = {}
+        end
     end
 end

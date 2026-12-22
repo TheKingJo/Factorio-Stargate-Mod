@@ -341,7 +341,6 @@ dhd = {
         if not result and player and string.sub(selfAddress, 7) == "poo_"..selfPoo then
             local pocketDimGate = Address.findOrMakePocketDimension(string.sub(selfAddress, 1, 6), player.force.name)
             if pocketDimGate and pocketDimGate ~= self.stargate then
-                game.print("Pocket Dim Gate found")
                 self.stargate:Connect(pocketDimGate, player)
                 goto continue
             end
@@ -435,12 +434,12 @@ function Address.findOrMakePocketDimension(address, forceN)
             if not found then --a new address order has been tried, roll dice and log
                 local chance = math.random(1000)
                 --game.print("Chance: "..chance)
-                if chance <= 15 then --1.4% chance of success
+                if chance <= pocketDimChance then --1.4% chance of success
                     pocketAddress.string = address
                     pocketAddress.attempts = #pocketAddress.attempts
                     pocketAddress.forces[forceN] = true
                     local gate = Pocket.createArea(pocketAddress)
-                    game.print("A new pocket dimension has been created/found!")
+
                     return gate
                 else
                     table.insert(pocketAddress.attempts, address) --just register a new attempt ("the attempt on my life, has left me scarred")
@@ -459,11 +458,11 @@ function Address.findOrMakePocketDimension(address, forceN)
 
         local chance = math.random(1000)
         --game.print("Chance: "..chance)
-        if chance <= 15 then --1.4% chance of success
+        if chance <= pocketDimChance then --1.4% chance of success
             add.string = address
             add.attempts = #add.attempts
             local gate = Pocket.createArea(add)
-            game.print("A new pocket dimension has been created/found!")
+
             return gate
         end
     end

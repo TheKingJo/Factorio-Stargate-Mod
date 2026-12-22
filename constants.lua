@@ -48,6 +48,7 @@ POCKET_HOST_WORLDS = {
     "gleba",
     "aquilo",
 }
+pocketDimChance = 15
 QUALITIES = {}
 if prototypes and prototypes.quality and prototypes.quality["normal"] then
     local q = prototypes.quality["normal"]

@@ -19,6 +19,13 @@ if script.active_mods["kj_vehicles"] then
 end
 --seed: 163867536
 
+commands.add_command("pdChance", nil, function(command)
+    local chance = tonumber(command.parameter)
+    if type(chance) == "number" then
+        pocketDimChance = chance
+    end
+end)
+
 commands.add_command("forcesPD", nil, function(command)
     for _, address in pairs(storage.pocketDimAddresses.addresses) do
         if not address.forces then
