@@ -32,11 +32,13 @@ function functions.shuffleArray(array, seed)
     return result
 end
 
-function functions.stringToArray(str)
+function functions.stringToArray(str, addon)
     local t = {}
     for i = 1, #str do
         t[i] = str:sub(i, i)
     end
+
+    if addon then table.insert(t, addon) end
 
     return t
 end
@@ -539,7 +541,7 @@ function functions.isPocketSurface(surface)
 end
 
 function functions.getPooForEntity(entity)
-    if not entity or not entity.valid then return 1 end --TODO check neccessary?
+    if not entity or not entity.valid then return 1 end --TODO is check neccessary?
     local sName = entity.surface.name
     if sName == pocketNames.surface and Pocket then
         local host = Pocket.getHostWorldAt(entity.position)

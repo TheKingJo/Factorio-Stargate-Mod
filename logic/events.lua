@@ -474,6 +474,7 @@ function OnBuilt(e)
         end
 
         local content = {
+            operable = true,
             address = {},
             addressLetters = {},
             glyphs = glyphAnimation

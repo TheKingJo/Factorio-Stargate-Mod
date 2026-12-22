@@ -228,7 +228,7 @@ end
 function GUI.DHD(e, refresh)
     local player = game.players[e.player_index]
     local dhd, _ = e.dhd or util.findInGlobal("dhd", e.entity), nil
-    if dhd == nil or dhd.stargate == nil then
+    if dhd == nil or dhd.stargate == nil or not dhd.operable then
         player.opened = nil
         return
     end

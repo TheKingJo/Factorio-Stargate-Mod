@@ -10,7 +10,7 @@ function OnTick(e)
     local eventHorizons = storage.tasks.eventHorizons
     local delayedTurnOffs = storage.tasks.delayedTurnOffs
 
-    if players ~= nil and #players > 0 then
+    if players and #players > 0 then
         for i = #players, 1, -1 do
             local player = players[i]
             if game.tick < player.tick then
@@ -23,7 +23,7 @@ function OnTick(e)
             end
         end
     end
-    if vehicles ~= nil and #vehicles > 0 then
+    if vehicles and #vehicles > 0 then
         for i = #vehicles, 1, -1 do
             local vehicle = vehicles[i]
             if vehicle.vehicle.valid then
@@ -40,7 +40,7 @@ function OnTick(e)
         end
     end
 
-    if sounds ~= nil then
+    if sounds then
         for i = #sounds, 1, -1 do
             local sound = sounds[i]
             if game.tick > sound.tick then
@@ -49,7 +49,7 @@ function OnTick(e)
             end
         end
     end
-    if eventHorizons ~= nil then
+    if eventHorizons then
         for id, eH in pairs(eventHorizons) do
             if game.tick > eH.tick then
                 local effectPos1 = util.vector2Add(eH.gate.pos, {x = 0, y = entOffY.eff1})
@@ -82,7 +82,7 @@ function OnTick(e)
             end
         end
     end
-    if delayedTurnOffs ~= nil then
+    if delayedTurnOffs then
         for id, dTO in pairs(delayedTurnOffs) do
             if game.tick > dTO.tick then
                 dTO.gate.safeToTravel = false
@@ -321,7 +321,7 @@ function OnNthTickSGates(e)
 
             if not gate.active and storage.tasks.signaledGates[gate.id] == nil then --gate is inactive and also not dialing
                 local signals = receiver.get_signals(1)
-                if not gate.safeToTravel and signals ~= nil and game.tick > (gate.senderLastTick or 0) and gate:CheckEnergy("low") then
+                if not gate.safeToTravel and signals and game.tick > (gate.senderLastTick or 0) and gate:CheckEnergy("low") then
                     if receiver.get_signals_changed(1, game.tick - 10) == true then
                         local address, pooGlyphID = "", ""
                         local addressLetters = {}
@@ -355,7 +355,7 @@ function OnNthTickSGates(e)
                         for _, signal in ipairs(signals) do
                             local glyph = signal.signal.name:match("^kj_sg_glyph_(.+)$")
 
-                            if charLookup[glyph] ~= nil then --signal is a glyph
+                            if charLookup[glyph] then --signal is a glyph
                                 if letterIndex == signal.count then --glyph has correct count
                                     if string.sub(glyph, 1, 4) == "poo_" then
                                         if glyph == "poo_"..surfacePoo then
@@ -432,7 +432,7 @@ function OnNthTickSGates(e)
                 local success = true
 
                 if not gate.active then --gate is dialing
-                    if storage.tasks.signaledGates[gate.id] ~= nil then
+                    if storage.tasks.signaledGates[gate.id] then
                         if receiver.get_signals_changed(1, game.tick - 10) == true then
                             local pooLookup = {[7] = "_"..storage.tasks.signaledGates[gate.id].pooID}
                             for letter, index in pairs(gate.destAddressLetters) do
@@ -499,23 +499,69 @@ end
 function OnNthTickTasks(e)
     local gates = storage.tasks.activeGates
     local dhds = storage.tasks.busyDhds
+    local gateSyncs = storage.tasks.syncDHDGates
 
     if not storage.infCon then
-        if gates ~= nil then
-            for id, gate in pairs(gates) do
-                if game.tick > gate.tick then
-                    gate.stargate:Disconnect()
-                    storage.tasks.activeGates[id] = nil
-                end
+        for id, gate in pairs(gates) do
+            if game.tick > gate.tick then
+                gate.stargate:Disconnect()
+                storage.tasks.activeGates[id] = nil
             end
         end
     end
 
-    if dhds ~= nil then
-        for id, dhd in pairs(dhds) do
-            if game.tick > dhd.tick then
-                dhd.dhd:Connect("deineMom")
-                storage.tasks.busyDhds[id] = nil
+    for id, dhd in pairs(dhds) do
+        if game.tick > dhd.tick then
+            dhd.dhd:Connect("deineMom")
+            storage.tasks.busyDhds[id] = nil
+        end
+    end
+
+    if gateSyncs then
+        for i = #gateSyncs, 1, -1 do
+            local sync = gateSyncs[i]
+            local gate = sync.gate
+            local dhd = gate.dhd
+
+            if #sync.address == 0 then
+                gate.dhd.operable = true
+                gateSyncs[i] = nil
+                gate.dhd:Reset()
+                gate:Reset()
+                goto continue
+
+            elseif #sync.address > 1 then
+                local letter = sync.address[1]
+
+                util.playSoundOnSurface(gate.entity.surface, gate.pos, util.randomSound("kj_stargate_dhd", 7))
+                dhd.glyphs[(#dhd.address or 0) + 1].animation_offset = charLookup[letter]
+                gate.chevrons.animation_offset = gate.chevrons.animation_offset + 1
+            elseif #sync.address == 1 then
+                util.playSoundOnSurface(gate.entity.surface, gate.pos, "kj_stargate_dhdc")
+                Gate.activateGate(gate, true)
+                gate.active = false
+                storage.tasks.activeGates[gate.id] = {tick = game.tick + 180, maxTick = game.tick + 180, stargate = gate}
+            end
+
+            table.remove(sync.address, 1)
+            ::continue::
+        end
+    end
+end
+
+--10 min
+--lets manual stargates dial sync themselfs (just a gimmic)
+function OnNthTickLong(e)
+    for _, planet in pairs(storage.stargate) do
+        for _, gate in pairs(planet) do
+            if gate.manual and gate.dhd and not gate.active then
+                gate.dhd:Reset()
+                gate:Reset()
+                gate.dhd.operable = false
+                table.insert(storage.tasks.syncDHDGates, {
+                    gate = gate,
+                    address = util.stringToArray("KINGJO", "poo_"..util.getPooForEntity(gate.dhd.entity))
+                })
             end
         end
     end

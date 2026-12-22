@@ -7,6 +7,7 @@ stargate = {
         if otherGate.destination ~= nil then --other gate has connection
             if thisGate.dhd then
                 thisGate.dhd:ResetGlyphs()
+                thisGate:Reset()
                 GUI.RefreshDHDs(65536, thisGate.dhd)
             end
             util.playSoundOnSurface(thisGate.entity.surface, thisGate.pos, "kj_stargate_fail")
@@ -54,8 +55,8 @@ stargate = {
 
     Disconnect = function(self, override)
         local dest = self.destination
+        Gate.deactivateGate(self, override)
         if dest then
-            Gate.deactivateGate(self, override)
             Gate.deactivateGate(dest, override)
 
             dest:SetSignalSenderStatus()

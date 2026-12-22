@@ -25,6 +25,7 @@ function InitStorage()
         delayedTurnOffs = true,
         signaledGates = true,
         pocketGen = true,
+        syncDHDGates = true,
     }
     for prop, value in pairs(properties) do
         if value == true then
@@ -100,11 +101,13 @@ function OnConfig(e)
 end
 
 function OnConfigurationChanged(e)
+    game.print("<OnConfigurationChanged>")
     InitStorage()
     Address.syncPlanets()
 end
 
 function OnInit(e)
+    game.print("<OnInit>")
     InitStorage()
     Address.syncPlanets()
 end
