@@ -28,9 +28,13 @@ stargate = {
 
             if settings.global["kj_stargate_twoWayTravel"].value == true then
                 otherGate:SetSignalSenderStatus(true)
-                local address = util.stringToArray(storage.addresses[thisGate.entity.surface.name].string)
-                table.insert(address, "poo")
-                otherGate:RefreshRecentAddressesInSender(address)
+                local srcAddr = storage.addresses[thisGate.entity.surface.name]
+                local addrStr = srcAddr and srcAddr.string or (thisGate.pocketLocation and thisGate.pocketLocation.address and thisGate.pocketLocation.address.string)
+                if addrStr then
+                    local address = util.stringToArray(addrStr)
+                    table.insert(address, "poo")
+                    otherGate:RefreshRecentAddressesInSender(address)
+                end
             end
 
             if otherGate.dhd then
@@ -147,7 +151,7 @@ stargate = {
             local section = ssControl.add_section()
             for j, char in ipairs(address) do
                 if char == "poo" then
-                    char = char.."_"..POO[self.entity.surface.name]
+                    char = char.."_"..util.getPooForEntity(self.entity)
                 end
                 section.set_slot(j, {
                     value = {
@@ -287,7 +291,12 @@ dhd = {
 
     FetchAddress = function(self, otherGate)
         local sName = otherGate.entity.surface.name
-        self.address, self.addressLetters = util.lettersFromAddress(storage.addresses[sName].string, "poo_"..POO[sName], "poo_"..POO[self.entity.surface.name])
+        local addrStr = (storage.addresses[sName] and storage.addresses[sName].string)
+            or (otherGate.pocketLocation and otherGate.pocketLocation.address and otherGate.pocketLocation.address.string)
+        if not addrStr then return end
+        local otherPoo = util.getPooForEntity(otherGate.entity)
+        local selfPoo = util.getPooForEntity(self.entity)
+        self.address, self.addressLetters = util.lettersFromAddress(addrStr, "poo_"..otherPoo, "poo_"..selfPoo)
         --we display the address of the contrary gate
     end,
 
@@ -312,10 +321,11 @@ dhd = {
 	Connect = function(self, dhdSurface, player)
         --if string exists, then connect, otherwise empty table and make fail sound
         local selfAddress = self:GetAddress()
+        local selfPoo = util.getPooForEntity(self.entity)
         local result = false
         local surface
         for s, address in pairs(storage.addresses) do
-            if selfAddress == address.string.."poo_"..(POO[dhdSurface] or "") then
+            if selfAddress == address.string.."poo_"..selfPoo then
                 surface = s
                 result = true
             end
@@ -327,14 +337,14 @@ dhd = {
         if not storage.stargate[surface] then result = false end --no gates on that surface
         --i have decided to allow multiple gate connections between surf a and b because it is canon
 
-        --check for pocket dim gates
-        if not result then
+        --check for pocket dim gates (only if a valid 7-glyph address with matching POO was entered)
+        if not result and player and string.sub(selfAddress, 7) == "poo_"..selfPoo then
             local pocketDimGate = Address.findOrMakePocketDimension(string.sub(selfAddress, 1, 6), player.force.name)
-            if pocketDimGate then
+            if pocketDimGate and pocketDimGate ~= self.stargate then
                 game.print("Pocket Dim Gate found")
                 self.stargate:Connect(pocketDimGate, player)
+                goto continue
             end
-            goto continue
         end
 
         if result == true then
@@ -412,7 +422,7 @@ function Address.findOrMakePocketDimension(address, forceN)
     if addFound and pocketAddress then --pocket dim area with that address exist
         if pocketAddress.location and pocketAddress.location.gate then
             pocketAddress.forces[forceN] = true
-            return --pocketAddress.location.gate
+            return pocketAddress.location.gate
         else --only attempts have been made
             local found = false
 
@@ -428,11 +438,10 @@ function Address.findOrMakePocketDimension(address, forceN)
                 if chance <= 15 then --1.4% chance of success
                     pocketAddress.string = address
                     pocketAddress.attempts = #pocketAddress.attempts
-                    pocketAddress.location = {gate = true}
                     pocketAddress.forces[forceN] = true
-                    --TODO create pocket dim area
+                    local gate = Pocket.createArea(pocketAddress)
                     game.print("A new pocket dimension has been created/found!")
-                    --return gate
+                    return gate
                 else
                     table.insert(pocketAddress.attempts, address) --just register a new attempt ("the attempt on my life, has left me scarred")
                 end
@@ -452,9 +461,9 @@ function Address.findOrMakePocketDimension(address, forceN)
         if chance <= 15 then --1.4% chance of success
             add.string = address
             add.attempts = #add.attempts
-            --TODO create pocket dim area
+            local gate = Pocket.createArea(add)
             game.print("A new pocket dimension has been created/found!")
-            --return gate
+            return gate
         end
     end
 
@@ -609,7 +618,9 @@ function Gate.deactivateGate(gate, override)
         gate.destination = nil
     end
     if gate.entity and gate.entity.valid then
+        if not gate.unminable then
         gate.entity.minable_flag = true
+    end
 
         util.playSoundOnSurface(gate.entity.surface, gate.pos, "kj_stargate_close")
 
@@ -851,6 +862,7 @@ function Gate.gateTransitUnit(gate, unit)
 end
 
 function Gate.OnGateEstablished(gate, surface, player)
+    if util.isPocketSurface(surface) or not storage.addresses[surface] then return end
     local force
 
     if not player then

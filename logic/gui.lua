@@ -257,7 +257,7 @@ function GUI.DHD(e, refresh)
         for _, char in ipairs(chevronChars) do
             table.insert(keys, char)
         end
-        table.insert(keys, 11, "poo_"..POO[surface])
+        table.insert(keys, 11, "poo_"..util.getPooForEntity(e.entity))
 
         --cells that stay empty
         local cell = 0

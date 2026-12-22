@@ -248,7 +248,7 @@ function OnNthTickSGateDialing(e)
             if task.gate:CheckEnergy("high") then
                 --game.print("Address dialing: "..task.gate:GetDestAddress().." "..util.getSignalFromChar(task.gate:GetDestAddress().."_"..POO[task.gate.entity.surface.name], true))
 
-                if task.pooID == POO[task.gate.entity.surface.name] then --is poo glyph correct one (momentarily obsolete though)
+                if task.pooID == util.getPooForEntity(task.gate.entity) then --is poo glyph correct one (momentarily obsolete though)
                     for surf, address in pairs(storage.addresses) do --check all normal planet addresses
                         if surf ~= task.gate.entity.surface.name then --is not on same surface
                             if address.string.."poo" == task.gate:GetDestAddress() then
@@ -263,7 +263,7 @@ function OnNthTickSGateDialing(e)
                     --check pocket dimension addresses
                     if not success then
                         local pocketDimGate = Address.findOrMakePocketDimension(string.sub(task.gate:GetDestAddress(), 1, 6), task.gate.childs.tpArea.force.name)
-                        if pocketDimGate then
+                        if pocketDimGate and pocketDimGate ~= task.gate then
                             game.print("Pocket Dim Gate found")
                             if task.gate:Connect(pocketDimGate) then
                                 success = true
@@ -349,15 +349,17 @@ function OnNthTickSGates(e)
                             gate.notifications = 0
                         end
 
+                        local surfacePoo = util.getPooForEntity(gate.entity)
+
                         for _, signal in ipairs(signals) do
                             local glyph = signal.signal.name:match("^kj_sg_glyph_(.+)$")
 
                             if charLookup[glyph] ~= nil then --signal is a glyph
                                 if letterIndex == signal.count then --glyph has correct count
                                     if string.sub(glyph, 1, 4) == "poo_" then
-                                        if glyph == "poo_"..POO[surfaceName] then
-                                            if letterIndex == 7 and tonumber(glyph:match("_(%d+)$")) == POO[surfaceName] then --is poo glyph same as surface
-                                                pooGlyphID = POO[surfaceName]
+                                        if glyph == "poo_"..surfacePoo then
+                                            if letterIndex == 7 and tonumber(glyph:match("_(%d+)$")) == surfacePoo then --is poo glyph same as surface
+                                                pooGlyphID = surfacePoo
                                                 table.insert(addressLetters, "poo")
                                                 successful = true
                                             end

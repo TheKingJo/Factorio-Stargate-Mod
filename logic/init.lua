@@ -52,6 +52,7 @@ function InitStorage()
     storage.illegalCars["scout-heli-entity-_-"] = true
 
     Sky.initStorage()
+    Pocket.initStorage()
 end
 
 function OnLoad(e)

@@ -527,9 +527,25 @@ end
 function functions.isSkySurface(surface)
     if surface.name then
         return surface.name == skyNames.surface
-    else
-        return surface == skyNames.surface
     end
+    return surface == skyNames.surface
+end
+
+function functions.isPocketSurface(surface)
+    if surface.name then
+        return surface.name == pocketNames.surface
+    end
+    return surface == pocketNames.surface
+end
+
+function functions.getPooForEntity(entity)
+    if not entity or not entity.valid then return 1 end --TODO check neccessary?
+    local sName = entity.surface.name
+    if sName == pocketNames.surface and Pocket then
+        local host = Pocket.getHostWorldAt(entity.position)
+        return POO[host] or 1
+    end
+    return POO[sName] or 1
 end
 
 function functions.rndFloat(min, max)

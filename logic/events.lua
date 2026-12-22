@@ -678,6 +678,8 @@ end
 function Chunk(e)
     if util.isSkySurface(e.surface) then
         Sky.OnChunkGenerated(e)
+    elseif util.isPocketSurface(e.surface) then
+        Pocket.OnChunkGenerated(e)
     else
         local position = e.position
         local surface = e.surface
@@ -725,7 +727,7 @@ end
 
 function OnSurfaceCreated(e)
     local surface = game.surfaces[e.surface_index]
-    if util.isSkySurface(surface) or not surface.planet then return end
+    if util.isSkySurface(surface) or util.isPocketSurface(surface) or not surface.planet then return end
 
     for _, force in pairs(game.forces) do
         util.forceSurfaceSetup(force, surface.name)
@@ -735,6 +737,7 @@ end
 
 function OnPreSurfaceDeleted(e)
     Sky.OnPreSurfaceDeleted(e)
+    Pocket.OnPreSurfaceDeleted(e)
     local surface = game.surfaces[e.surface_index]
     if not surface or util.isSkySurface(surface) then return end
     local sName = surface.name
@@ -782,6 +785,7 @@ end
 
 function OnForceCreated(e)
     Sky.OnForceCreated(e)
+    Pocket.OnForceCreated(e)
     local force = e.force
 
     for planetName, _ in pairs(game.planets) do

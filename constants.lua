@@ -38,6 +38,16 @@ skyNames = {
     radar = "kj_sg_sky_radar",
     observatory = "kj_observatory",
 }
+pocketNames = {
+    surface = "kj_sg_pocket",
+}
+POCKET_HOST_WORLDS = {
+    "nauvis",
+    "vulcanus",
+    "fulgora",
+    "gleba",
+    "aquilo",
+}
 QUALITIES = {}
 if prototypes and prototypes.quality and prototypes.quality["normal"] then
     local q = prototypes.quality["normal"]
