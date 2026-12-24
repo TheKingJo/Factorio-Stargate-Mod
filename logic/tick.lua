@@ -92,8 +92,6 @@ function OnTick(e)
             end
         end
     end
-
-    Pocket.processGenQueue()
 end
 
 --2
@@ -327,7 +325,6 @@ function OnNthTickSGates(e)
                         local addressLetters = {}
                         local letterIndex, disConnect = 1, 0
                         local successful = false
-                        local surfaceName = gate.entity.surface.name
 
                         table.sort(signals, function(a, b) --sort ascending
                             return a.count < b.count

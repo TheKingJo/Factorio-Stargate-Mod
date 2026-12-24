@@ -644,13 +644,17 @@ end
 
 function OnPlayerDied(e)
     Sky.OnPlayerGone(e)
-    Pocket.OnPlayerGone(e)
+    Pocket.OnPlayerDied(e)
     local player = game.players[e.player_index]
     local gui = player.gui.screen.gdo
     if gui then
         player.gui.screen.gdo.destroy()
         player.opened = nil
     end
+end
+
+function OnPlayerRespawned(e)
+    Pocket.OnPlayerRespawned(e)
 end
 
 function OnPlayerEnteredVehicle(e)

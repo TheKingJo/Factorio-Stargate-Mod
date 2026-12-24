@@ -4,7 +4,7 @@ function InitStorage()
         stargate = true,
         tasks = true,
         addresses = true,
-        pocketDimAddresses = {addresses = {}, locations = {}},
+        pocketDimAddresses = {addresses = {}, locations = {}, respawns = {}},
         ignoredEntities = true, --vehicles that were just teleported are ignored for some ticks so they dont teleport constantly back and forth
         autoGenGates = true,
         illegalCars = true,
@@ -24,7 +24,6 @@ function InitStorage()
         delayedSounds = true,
         delayedTurnOffs = true,
         signaledGates = true,
-        pocketGen = true,
         syncDHDGates = true,
     }
     for prop, value in pairs(properties) do
@@ -103,6 +102,7 @@ end
 function OnConfigurationChanged(e)
     game.print("<OnConfigurationChanged>")
     InitStorage()
+    storage.tasks.pocketGen = nil --TODO delete this later
     Address.syncPlanets()
 end
 
@@ -145,9 +145,11 @@ end
             },
         }
         locations = {
-            {
-                address =  address,
-                gate = gateData
+            hostWorld = {
+                {
+                    address = address,
+                    gate = gateData
+                }
             }
         }
     }

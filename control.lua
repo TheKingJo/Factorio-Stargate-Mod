@@ -132,6 +132,7 @@ script.on_event(defines.events.on_player_left_game, OnPlayerGone)
 script.on_event(defines.events.on_player_kicked, OnPlayerGone)
 script.on_event(defines.events.on_player_banned, OnPlayerGone)
 script.on_event(defines.events.on_player_died, OnPlayerDied)
+script.on_event(defines.events.on_player_respawned, OnPlayerRespawned)
 script.on_event(defines.events.on_player_changed_force, OnPlayerChangedForce)
 script.on_event(defines.events.on_selected_entity_changed, Sky.OnSelectedEntityChanged)
 

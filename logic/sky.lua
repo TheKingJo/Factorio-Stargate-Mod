@@ -63,6 +63,7 @@ function Sky.isValidPlanet(surface)
         and surface.valid
         and surface.platform == nil
         and not util.isSkySurface(surface)
+        and not util.isPocketSurface(surface)
         and storage.addresses[surface.name] ~= nil
 end
 

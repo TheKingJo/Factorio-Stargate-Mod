@@ -139,7 +139,17 @@ function GUI.GDOTriggered(e, refresh)
             })
         else
             for id, gate in pairs(gates) do
-                glib.add(refs.gates, sg_guis.gdo_gate(gate.entity.surface.name, id, gate.childs.iris))
+                local sName = gate.entity.surface.name
+                local label = {"space-location-name."..sName}
+                if util.isPocketSurface(sName) then
+                    local loc = gate.pocketLocation or Pocket.getLocationAt(gate.entity.surface, gate.entity.position)
+                    if loc and loc.address and loc.address.name then
+                        label = loc.address.name
+                    else
+                        label = {"space-location-name."..util.getPocketHostWorld(sName)}
+                    end
+                end
+                glib.add(refs.gates, sg_guis.gdo_gate(label, id, gate.childs.iris))
             end
         end
     end

@@ -503,7 +503,7 @@ function functions.randomSound(name, number)
 end
 
 function functions.forceSurfaceSetup(force, sName, state, letter)
-    if functions.isSkySurface(sName) then return end
+    if functions.isSkySurface(sName) or functions.isPocketSurface(sName) then return end
     if not prototypes.space_location[sName] then return end
     storage.addressBook[force.name] = storage.addressBook[force.name] or {}
     storage.addressBook[force.name][sName] = storage.addressBook[force.name][sName] or {status = 0}
@@ -534,17 +534,26 @@ function functions.isSkySurface(surface)
 end
 
 function functions.isPocketSurface(surface)
+    if not surface then return false end
     if surface.name then
-        return surface.name == pocketNames.surface
+        return pocketNames.hostBySurface[surface.name] ~= nil
     end
-    return surface == pocketNames.surface
+    return pocketNames.hostBySurface[surface] ~= nil
+end
+
+function functions.getPocketHostWorld(surface)
+    if not surface then return nil end
+    if surface.name then
+        return pocketNames.hostBySurface[surface.name]
+    end
+    return pocketNames.hostBySurface[surface]
 end
 
 function functions.getPooForEntity(entity)
     if not entity or not entity.valid then return 1 end --TODO is check neccessary?
     local sName = entity.surface.name
-    if sName == pocketNames.surface and Pocket then
-        local host = Pocket.getHostWorldAt(entity.position)
+    local host = functions.getPocketHostWorld(sName)
+    if host then
         return POO[host] or 1
     end
     return POO[sName] or 1

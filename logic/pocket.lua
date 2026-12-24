@@ -1,40 +1,34 @@
---pocket dimensions (exoplanets) on one shared hidden surface
---each discovered pocket dimension gets an isolated rounded island
---generated with the map_gen_settings of a random vanilla host planet, surrounded by out-of-map buffer chunks
+--pocketDims (exoplanets) hosted on one dedicated hidden clone planet per vanilla planet
+--each discovered pocket dimension gets isolated circle zone on host planet's pocket surface
+--chunks generate on demand with the planet's native map_gen_settings and are trimmed to out-of-map outside the circle
 
 Pocket = {}
 
 local CHUNK = 32
 local RADIUS_CHUNKS = 14
 local RADIUS_TILES = RADIUS_CHUNKS * CHUNK
-local BUFFER_CHUNKS = 10
+local BUFFER_CHUNKS = 16
 local STRIDE_CHUNKS = RADIUS_CHUNKS * 2 + 1 + BUFFER_CHUNKS
-local CHUNKS_PER_TICK = 4
 
-local VOID_MAP_GEN_SETTINGS = {
-    default_enable_all_autoplace_controls = false,
-    property_expression_names = {
-        ["tile:out-of-map:probability"] = "1",
-    },
-    autoplace_settings = {
-        tile = {
-            treat_missing_as_default = false,
-            settings = {
-                ["out-of-map"] = {},
-            },
-        },
-        entity = {treat_missing_as_default = false, settings = {}},
-        decorative = {treat_missing_as_default = false, settings = {}},
-    },
-    cliff_settings = {richness = 0},
-    no_enemies_mode = true,
+local GROUND_FILL_TILE = {
+    nauvis = "landfill",
+    gleba = "landfill",
+    vulcanus = "foundation",
+    fulgora = "foundation",
+    aquilo = "ice-platform",
 }
 
-function Pocket.getSurface(create)
-    local surface = game.surfaces[pocketNames.surface]
+function Pocket.getSurface(hostWorld, create)
+    local planetName = pocketNames.byHost[hostWorld]
+    if not planetName then return nil end
+
+    local surface = game.surfaces[planetName]
     if surface or not create then return surface end
 
-    surface = game.create_surface(pocketNames.surface, VOID_MAP_GEN_SETTINGS)
+    local planet = game.planets[planetName]
+    if not planet then return nil end
+
+    surface = planet.create_surface()
 
     for _, force in pairs(game.forces) do
         force.set_surface_hidden(surface, true)
@@ -43,43 +37,45 @@ function Pocket.getSurface(create)
     return surface
 end
 
-local function isTileInLocation(x, y, loc)
-    local dx = x - loc.center.x
-    local dy = y - loc.center.y
+local function isTileInLocation(x, y, location)
+    local dx = x - location.center.x
+    local dy = y - location.center.y
 
     return (dx * dx + dy * dy) <= (RADIUS_TILES * RADIUS_TILES)
 end
 
-local function getLocationForChunk(chunkPos)
-    local pd = storage.pocketDimAddresses
-    if not pd or not pd.locations then return nil end
+local function getLocationForChunk(surfaceName, chunkPos)
+    local pocketDim = storage.pocketDimAddresses
+    if not pocketDim or not pocketDim.locations then return nil end
 
-    for _, loc in pairs(pd.locations) do
-        if math.abs(chunkPos.x - loc.chunkCenter.x) <= RADIUS_CHUNKS
-            and math.abs(chunkPos.y - loc.chunkCenter.y) <= RADIUS_CHUNKS then
-            return loc
+    local hostWorld = util.getPocketHostWorld(surfaceName)
+    local hostLocs = hostWorld and pocketDim.locations[hostWorld]
+    if not hostLocs then return nil end
+
+    for _, location in pairs(hostLocs) do
+        if math.abs(chunkPos.x - location.chunkCenter.x) <= RADIUS_CHUNKS
+            and math.abs(chunkPos.y - location.chunkCenter.y) <= RADIUS_CHUNKS then
+            return location
         end
     end
 
     return nil
 end
 
-function Pocket.getLocationAt(position)
-    local pd = storage.pocketDimAddresses
-    if not pd or not pd.locations or not position then return nil end
+function Pocket.getLocationAt(surface, position)
+    if not surface or not position then return nil end
 
+    local sName = type(surface) == "string" and surface or surface.name
     local px = position.x or position[1]
     local py = position.y or position[2]
     local cx = math.floor(px / CHUNK)
     local cy = math.floor(py / CHUNK)
 
-    return getLocationForChunk({x = cx, y = cy})
+    return getLocationForChunk(sName, {x = cx, y = cy})
 end
 
-function Pocket.getHostWorldAt(position)
-    local loc = Pocket.getLocationAt(position)
-
-    return (loc and loc.hostWorld) or "nauvis"
+function Pocket.getHostWorldAt(surface)
+    return util.getPocketHostWorld(surface) or "nauvis"
 end
 
 local NAME_SYLLABLES = {
@@ -111,16 +107,16 @@ local NAME_SYLLABLES = {
 }
 
 local function isPocketNameUsed(name)
-    local pd = storage.pocketDimAddresses
+    local pocketDim = storage.pocketDimAddresses
 
-    for _, addr in pairs(pd.addresses) do
+    for _, addr in pairs(pocketDim.addresses) do
         if addr.name == name then return true end
     end
 
     return false
 end
 
----unique procedural planet name styled after given hostWorld (2-4 syllables)
+--unique procedural planet name styled after given hostWorld (2-4 syllables)
 function Pocket.generateName(hostWorld)
     local pool, name = NAME_SYLLABLES[hostWorld] or NAME_SYLLABLES.nauvis, nil
 
@@ -143,8 +139,9 @@ end
 local function pickRandomHostWorld()
     local available = {}
     for _, name in ipairs(POCKET_HOST_WORLDS) do
-        if game.planets[name] and game.planets[name].prototype and game.planets[name].prototype.map_gen_settings then
-            table.insert(available, name)
+        local pocketName = pocketNames.byHost[name]
+        if pocketName and game.planets[pocketName] then
+            available[#available + 1] = name
         end
     end
     if #available == 0 then return "nauvis" end
@@ -152,104 +149,153 @@ local function pickRandomHostWorld()
     return available[math.random(#available)]
 end
 
-local function ensureSolidGround(surface, center, halfW, halfH)
-    local area = {
-        left_top = {x = center.x - halfW, y = center.y - halfH},
-        right_bottom = {x = center.x + halfW, y = center.y + halfH},
-    }
+local function isTileLiquidOrUnbuildable(tile)
+    return tile.collides_with("player")
+        or tile.collides_with("object")
+        or tile.collides_with("water_tile")
+end
+
+local function tileNeedsFill(tile, requireBuildable)
+    if isTileLiquidOrUnbuildable(tile) then
+        return true
+    end
+    if requireBuildable and tile.collides_with("meltable") then
+        return true
+    end
+
+    return false
+end
+
+--clears blocking entities and fills non-solid tiles in area with host-appropriate ground fill
+local function ensureSolidGround(surface, area, hostWorld, requireBuildable)
     for _, ent in pairs(surface.find_entities_filtered{area = area}) do
-        if ent.valid and ent.type ~= "character" then
+        if ent.valid
+                and ent.type ~= "character"
+                and ent.name ~= SGNAMES.dhdName
+                and not string.find(ent.name, "^kj_stargate") then
             ent.destroy()
         end
     end
 
-    local tiles = {}
-    local minX, maxX = math.floor(area.left_top.x), math.ceil(area.right_bottom.x)
-    local minY, maxY = math.floor(area.left_top.y), math.ceil(area.right_bottom.y)
+    local fillTile = GROUND_FILL_TILE[hostWorld] or "landfill"
+    local baseTiles, topTiles = {}, {}
+    local minX, maxX = math.floor(area.left_top.x), math.ceil(area.right_bottom.x) - 1
+    local minY, maxY = math.floor(area.left_top.y), math.ceil(area.right_bottom.y) - 1
 
     for x = minX, maxX do
         for y = minY, maxY do
-            tiles[#tiles + 1] = {name = "landfill", position = {x, y}}
+            local tile = surface.get_tile(x, y)
+            if tileNeedsFill(tile, requireBuildable) then
+                if isTileLiquidOrUnbuildable(tile) then
+                    baseTiles[#baseTiles + 1] = {name = fillTile, position = {x, y}}
+                end
+                --Aquilo's ice/snow/ice-platform tiles are meltable and require concrete on top for buildings
+                if requireBuildable and (tile.collides_with("meltable") or fillTile == "ice-platform") then
+                    topTiles[#topTiles + 1] = {name = "concrete", position = {x, y}}
+                end
+            end
         end
     end
 
-
-    surface.set_tiles(tiles, true)
+    if #baseTiles > 0 then
+        surface.set_tiles(baseTiles, true)
+    end
+    if #topTiles > 0 then
+        surface.set_tiles(topTiles, true)
+    end
 end
 
----generates new rounded pocket dimension area, spawns unminable manual gate + DHD, returns the gate object
+--ensures a walkable 2-tile-wide L-shaped path between two positions (fills unwalkable tiles & clears cliffs)
+local function ensureWalkway(surface, fromPos, toPos, hostWorld)
+    local x1, y1 = math.floor(fromPos.x), math.floor(fromPos.y)
+    local x2, y2 = math.floor(toPos.x), math.floor(toPos.y)
+    local fillTile = GROUND_FILL_TILE[hostWorld] or "landfill"
+
+    local segments = {
+        {
+            left_top = {x = math.min(x1, x2), y = y1},
+            right_bottom = {x = math.max(x1, x2) + 1, y = y1 + 2},
+        },
+        {
+            left_top = {x = x2, y = math.min(y1, y2)},
+            right_bottom = {x = x2 + 2, y = math.max(y1, y2) + 1},
+        },
+    }
+
+    local tiles, seen = {}, {}
+    for _, seg in ipairs(segments) do
+        for _, cliff in pairs(surface.find_entities_filtered{area = seg, type = "cliff"}) do
+            if cliff.valid then
+                cliff.destroy()
+            end
+        end
+
+        for x = seg.left_top.x, seg.right_bottom.x - 1 do
+            for y = seg.left_top.y, seg.right_bottom.y - 1 do
+                local key = x .. ":" .. y
+                if not seen[key] then
+                    seen[key] = true
+                    local tile = surface.get_tile(x, y)
+                    if tile.collides_with("player") then
+                        tiles[#tiles + 1] = {name = fillTile, position = {x, y}}
+                    end
+                end
+            end
+        end
+    end
+
+    if #tiles > 0 then
+        surface.set_tiles(tiles, true)
+    end
+end
+
+--creates a new circular pocket dimension zone on the host planet's dedicated pocket planet,
+--spawns an unminable manual gate + DHD, and returns the gate object
 function Pocket.createArea(pocketAddress)
-    local pd = storage.pocketDimAddresses
+    local pocketDim = storage.pocketDimAddresses
     local hostWorld = pickRandomHostWorld()
-    local slot = #pd.locations + 1
+    pocketDim.locations[hostWorld] = pocketDim.locations[hostWorld] or {}
+    local hostLocs = pocketDim.locations[hostWorld]
+    local slot = #hostLocs + 1
     local chunkCenter = {x = slot * STRIDE_CHUNKS, y = 0}
     local center = {
         x = chunkCenter.x * CHUNK + CHUNK / 2,
         y = chunkCenter.y * CHUNK + CHUNK / 2,
     }
 
+    local surface = Pocket.getSurface(hostWorld, true)
+    if not surface then return nil end
+
     local location = {
         address = pocketAddress,
         hostWorld = hostWorld,
+        surfaceName = surface.name,
         center = center,
         chunkCenter = chunkCenter,
         gate = nil,
         dhd = nil,
     }
-    pd.locations[slot] = location
+    hostLocs[slot] = location
 
-    local surface = Pocket.getSurface(true)
-    local baseMgs = game.planets[hostWorld].prototype.map_gen_settings
-    local mgs = table.deepcopy(baseMgs)
-    mgs.seed = math.random(1, 2147483647)
-    mgs.starting_points = {center}
-
-    --apply host planet's map_gen_settings and generate only the 3x3 center chunks
-    --so the gate and DHD can be placed immediately without a lag spike
-    surface.map_gen_settings = mgs
+    --generate only the 3x3 chunks around center so the gate and DHD can be placed immediately
+    --all remaining interior and border chunks generate on demand as the player explores
     surface.request_to_generate_chunks(center, 1)
     surface.force_generate_chunk_requests()
-    --reset back to void until the queued background generator runs
-    surface.map_gen_settings = VOID_MAP_GEN_SETTINGS
 
-    --queue all remaining chunks inside the island circle, sorted center-outward
-    local remainingChunks = {}
-    local r2 = RADIUS_CHUNKS * RADIUS_CHUNKS
-    for dx = -RADIUS_CHUNKS, RADIUS_CHUNKS do
-        for dy = -RADIUS_CHUNKS, RADIUS_CHUNKS do
-            if math.abs(dx) > 1 or math.abs(dy) > 1 then
-                local ndx = math.max(0, math.abs(dx) - 0.5)
-                local ndy = math.max(0, math.abs(dy) - 0.5)
-                if ndx * ndx + ndy * ndy <= r2 then
-                    remainingChunks[#remainingChunks + 1] = {
-                        x = chunkCenter.x + dx,
-                        y = chunkCenter.y + dy,
-                        d2 = dx * dx + dy * dy,
-                    }
-                end
-            end
-        end
-    end
-    table.sort(remainingChunks, function(a, b) return a.d2 < b.d2 end)
-
-    storage.tasks.pocketGen = storage.tasks.pocketGen or {} --TODO remove this check later
-    local queue = storage.tasks.pocketGen
-    --if another PD was mid-generation, force it to re-apply its own map_gen_settings next tick
-    if queue[1] then
-        queue[1].mgsApplied = false
-    end
-    queue[#queue + 1] = {
-        mgs = mgs,
-        chunks = remainingChunks,
-        index = 1,
-        mgsApplied = false,
-    }
-
-    --find or prepare safe ground for the manual stargate
+    --find or prepare safe ground for the manual stargate (no 0,0 starting area spawn protection)
     local gatePos = surface.find_non_colliding_position(SGNAMES.placement, center, 24, 1)
     if not gatePos then
-        ensureSolidGround(surface, center, 6, 5)
         gatePos = center
+        ensureSolidGround(surface, {
+            left_top = {x = gatePos.x - 6, y = gatePos.y - 5},
+            right_bottom = {x = gatePos.x + 6, y = gatePos.y + 6},
+        }, hostWorld, true)
+    else
+        --ensure the teleport exit directly in front of the gate is clear and walkable
+        ensureSolidGround(surface, {
+            left_top = {x = gatePos.x - 3, y = gatePos.y + 2},
+            right_bottom = {x = gatePos.x + 3, y = gatePos.y + 5},
+        }, hostWorld, false)
     end
 
     OnBuilt({entity = surface.create_entity{
@@ -275,9 +321,15 @@ function Pocket.createArea(pocketAddress)
     local dhdDesiredPos = {x = gatePos.x + 7, y = gatePos.y + 1.5}
     local dhdPos = surface.find_non_colliding_position(SGNAMES.dhdName, dhdDesiredPos, 10, 0.5)
     if not dhdPos then
-        ensureSolidGround(surface, dhdDesiredPos, 2, 2)
         dhdPos = dhdDesiredPos
+        ensureSolidGround(surface, {
+            left_top = {x = dhdPos.x - 2, y = dhdPos.y - 2},
+            right_bottom = {x = dhdPos.x + 2, y = dhdPos.y + 2},
+        }, hostWorld, true)
     end
+
+    --ensure walkable connection between the gate front exit and the DHD
+    ensureWalkway(surface, {x = gatePos.x, y = gatePos.y + 3}, dhdPos, hostWorld)
 
     local dhdEnt = surface.create_entity{
         name = SGNAMES.dhdName,
@@ -299,48 +351,6 @@ function Pocket.createArea(pocketAddress)
     return gateObj
 end
 
----processes queued pocket dimension chunk generation spread across ticks
-function Pocket.processGenQueue()
-    local queue = storage.tasks and storage.tasks.pocketGen
-    if not queue or #queue == 0 then return end
-
-    local surface = Pocket.getSurface(false)
-    if not surface then
-        storage.tasks.pocketGen = {}
-
-        return
-    end
-
-    local task = queue[1]
-    if not task.mgsApplied then
-        surface.map_gen_settings = task.mgs
-        task.mgsApplied = true
-    end
-
-    local requested = false
-    for _ = 1, CHUNKS_PER_TICK do
-        local c = task.chunks[task.index]
-        if not c then break end
-        task.index = task.index + 1
-
-        if not surface.is_chunk_generated(c) then
-            surface.request_to_generate_chunks({c.x * CHUNK + 16, c.y * CHUNK + 16}, 0)
-            requested = true
-        end
-    end
-
-    if requested then
-        surface.force_generate_chunk_requests()
-    end
-
-    if task.index > #task.chunks then
-        table.remove(queue, 1)
-        if #queue == 0 then
-            surface.map_gen_settings = VOID_MAP_GEN_SETTINGS
-        end
-    end
-end
-
 --------------------------------------------------------------------------------
 --Events
 --------------------------------------------------------------------------------
@@ -349,16 +359,10 @@ function Pocket.OnChunkGenerated(e)
     local surface = e.surface
     local area = e.area
     local lt = area.left_top
-    local loc = getLocationForChunk(e.position)
+    local location = getLocationForChunk(surface.name, e.position)
 
-    if not loc then
-        --if void map_gen_settings already produced out-of-map, nothing to do
-        if surface.get_tile(lt.x, lt.y).name == "out-of-map" then
-            game.print("s")
-            return
-        end
-
-        --fallback: outside any registered pocket dimension -> wipe to out-of-map
+    if not location then
+        --outside any registered pocket dimension -> wipe to out-of-map
         for _, ent in pairs(surface.find_entities_filtered{area = area}) do
             if ent.valid and ent.type ~= "character" then
                 ent.destroy()
@@ -380,7 +384,7 @@ function Pocket.OnChunkGenerated(e)
 
     --check if chunk is completely inside the circle
     local r2 = RADIUS_TILES * RADIUS_TILES
-    local cx, cy = loc.center.x, loc.center.y
+    local cx, cy = location.center.x, location.center.y
     local c1 = (lt.x - cx)^2 + (lt.y - cy)^2
     local c2 = (lt.x + CHUNK - cx)^2 + (lt.y - cy)^2
     local c3 = (lt.x - cx)^2 + (lt.y + CHUNK - cy)^2
@@ -390,11 +394,11 @@ function Pocket.OnChunkGenerated(e)
         return
     end
 
-    --edge chunk: trim tiles outside the circle to out-of-map with cliff transitions
+    --edge chunk: trim tiles outside the circle to out-of-map with transitions
     local tiles, i = {}, 0
     for x = lt.x, lt.x + CHUNK - 1 do
         for y = lt.y, lt.y + CHUNK - 1 do
-            if not isTileInLocation(x + 0.5, y + 0.5, loc) then
+            if not isTileInLocation(x + 0.5, y + 0.5, location) then
                 i = i + 1
                 tiles[i] = {name = "out-of-map", position = {x, y}}
             end
@@ -403,7 +407,7 @@ function Pocket.OnChunkGenerated(e)
 
     if i > 0 then
         for _, ent in pairs(surface.find_entities_filtered{area = area}) do
-            if ent.valid and ent.type ~= "character" and not isTileInLocation(ent.position.x, ent.position.y, loc) then
+            if ent.valid and ent.type ~= "character" and not isTileInLocation(ent.position.x, ent.position.y, location) then
                 ent.destroy()
             end
         end
@@ -411,43 +415,51 @@ function Pocket.OnChunkGenerated(e)
     end
 end
 
-local function unchartLocation(force, loc, surface)
-    local minX = loc.chunkCenter.x - RADIUS_CHUNKS - 1
-    local maxX = loc.chunkCenter.x + RADIUS_CHUNKS + 1
-    local minY = loc.chunkCenter.y - RADIUS_CHUNKS - 1
-    local maxY = loc.chunkCenter.y + RADIUS_CHUNKS + 1
+local function unchartLocation(force, location, surface)
+    local pad = math.floor(BUFFER_CHUNKS / 2)
+    local minX = location.chunkCenter.x - RADIUS_CHUNKS - pad
+    local maxX = location.chunkCenter.x + RADIUS_CHUNKS + pad
+    local minY = location.chunkCenter.y - RADIUS_CHUNKS - pad
+    local maxY = location.chunkCenter.y + RADIUS_CHUNKS + pad
 
     for cx = minX, maxX do
         for cy = minY, maxY do
-            force.unchart_chunk({x = cx, y = cy}, surface)
+            local pos = {x = cx, y = cy}
+            if force.is_chunk_charted(surface, pos) then
+                force.unchart_chunk(pos, surface)
+            end
         end
     end
 end
 
---uncharts all pocket dimension islands that currently have no player of this force on them
+--uncharts all pocket dimension zones that currently have no player of this force on them
 function Pocket.unchartUnusedAreas(force)
     if not force or not force.valid then return end
-    local surface = Pocket.getSurface(false)
-    if not surface then return end
-    local pd = storage.pocketDimAddresses
-    if not pd or not pd.locations then return end
+    local pocketDim = storage.pocketDimAddresses
+    if not pocketDim or not pocketDim.locations then return end
 
     local occupied = {}
     for _, player in pairs(force.connected_players) do
-        if player.valid and player.physical_surface == surface then
-            local loc = Pocket.getLocationAt(player.physical_position)
-            if loc then occupied[loc] = true end
+        if player.valid and util.isPocketSurface(player.physical_surface) then
+            local location = Pocket.getLocationAt(player.physical_surface, player.physical_position)
+            if location then occupied[location] = true end
         end
     end
 
-    for _, loc in pairs(pd.locations) do
-        if not occupied[loc] then
-            unchartLocation(force, loc, surface)
+    for _, hostWorld in ipairs(POCKET_HOST_WORLDS) do
+        local surface = Pocket.getSurface(hostWorld, false)
+        local hostLocs = pocketDim.locations[hostWorld]
+        if surface and hostLocs then
+            for _, location in pairs(hostLocs) do
+                if not occupied[location] then
+                    unchartLocation(force, location, surface)
+                end
+            end
         end
     end
 end
 
---prevents building radars (and radar ghosts) on the pocket dimension surface
+--prevents building radars (and radar ghosts) on pocket dimension surfaces
 function Pocket.blockRadar(e)
     local ent = e.entity
     if not ent or not ent.valid or not util.isPocketSurface(ent.surface) then return false end
@@ -511,21 +523,103 @@ function Pocket.OnPlayerGone(e)
     Pocket.unchartUnusedAreas(player.force)
 end
 
-function Pocket.OnForceCreated(e)
-    local surface = Pocket.getSurface(false)
+function Pocket.OnPlayerDied(e)
+    local player = game.players[e.player_index]
+    if not player or not player.valid then return end
 
-    if surface then
-        e.force.set_surface_hidden(surface, true)
+    if util.isPocketSurface(player.physical_surface) then
+        local location = Pocket.getLocationAt(player.physical_surface, player.physical_position)
+        if location then
+            local pocketDim = storage.pocketDimAddresses
+            pocketDim.respawns = pocketDim.respawns or {}
+            pocketDim.respawns[player.index] = location
+
+            --keep the force spawn point off (0,0) out-of-map so respawn happens on solid ground
+            local spawnPos = location.center
+            if location.gate and location.gate.entity and location.gate.entity.valid then
+                spawnPos = util.vector2Add(location.gate.pos, {x = 0, y = entOffY.sg})
+            end
+            player.force.set_spawn_position(spawnPos, player.physical_surface)
+        end
+    end
+
+    Pocket.unchartUnusedAreas(player.force)
+end
+
+function Pocket.OnPlayerRespawned(e)
+    local player = game.players[e.player_index]
+    if not player or not player.valid then return end
+
+    local pocketDim = storage.pocketDimAddresses
+    local location = pocketDim and pocketDim.respawns and pocketDim.respawns[player.index]
+    if pocketDim and pocketDim.respawns then
+        pocketDim.respawns[player.index] = nil
+    end
+
+    if not util.isPocketSurface(player.physical_surface) then return end
+
+    if location then
+        local surface = Pocket.getSurface(location.hostWorld, false)
+        if surface and surface.valid then
+            local targetPos = location.center
+            if location.gate and location.gate.entity and location.gate.entity.valid then
+                local exitPos = util.vector2Add(location.gate.pos, {x = 0, y = entOffY.sg})
+                if player.character then
+                    targetPos = Gate.findFreeTeleportArea(location.gate, player.character.name, exitPos)
+                else
+                    targetPos = exitPos
+                end
+            elseif player.character then
+                targetPos = surface.find_non_colliding_position(player.character.name, location.center, 16, 0.5) or location.center
+            end
+
+            player.teleport(targetPos, surface)
+            Pocket.unchartUnusedAreas(player.force)
+            return
+        end
+    end
+
+    --fallback: if respawned on a pocket surface outside any valid zone, return to nauvis spawn
+    if not Pocket.getLocationAt(player.physical_surface, player.physical_position) then
+        local fallbackSurface = game.surfaces["nauvis"]
+        if fallbackSurface then
+            player.teleport(player.force.get_spawn_position(fallbackSurface), fallbackSurface)
+        end
+    end
+end
+
+function Pocket.OnForceCreated(e)
+    for _, hostWorld in ipairs(POCKET_HOST_WORLDS) do
+        local surface = Pocket.getSurface(hostWorld, false)
+        if surface then
+            e.force.set_surface_hidden(surface, true)
+        end
     end
 end
 
 function Pocket.OnPreSurfaceDeleted(e)
     local surface = game.surfaces[e.surface_index]
+    local hostWorld = util.getPocketHostWorld(surface)
+    if not hostWorld then return end
 
-    if util.isPocketSurface(surface) then
-        storage.pocketDimAddresses = nil
-        if storage.tasks then
-            storage.tasks.pocketGen = {}
+    local pocketDim = storage.pocketDimAddresses
+    if not pocketDim then return end
+
+    if pocketDim.locations then
+        pocketDim.locations[hostWorld] = nil
+    end
+    if pocketDim.respawns then
+        for playerIndex, location in pairs(pocketDim.respawns) do
+            if location.hostWorld == hostWorld then
+                pocketDim.respawns[playerIndex] = nil
+            end
+        end
+    end
+    if pocketDim.addresses then
+        for i = #pocketDim.addresses, 1, -1 do
+            if pocketDim.addresses[i].hostWorld == hostWorld then
+                table.remove(pocketDim.addresses, i)
+            end
         end
     end
 end

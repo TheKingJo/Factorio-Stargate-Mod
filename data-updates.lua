@@ -1,3 +1,5 @@
+require("constants")
+
 for _, dmgType in pairs(data.raw["damage-type"]) do
     if dmgType.name == "explosion" or dmgType.name == "physical" then goto continue end
 
@@ -41,29 +43,40 @@ for _, dmgType in pairs(data.raw["damage-type"]) do
     ::continue::
 end
 
---assign soundtracks of all vanilla planets to the pocket dimension surface
-local vanillaPlanets = {nauvis = true, vulcanus = true, fulgora = true, gleba = true, aquilo = true}
-
-for _, track in pairs(data.raw["ambient-sound"] or {}) do
-    if (track.track_type == "main-track" or track.track_type == "interlude") and not track.play_on_all_surfaces then
-        local match = false
-
-        if track.planets then
-            for _, planet in pairs(track.planets) do
-                if vanillaPlanets[planet] then match = true break end
-            end
-        end
-
-        if match then
-            track.surface_names = track.surface_names or {}
-            table.insert(track.surface_names, "kj_sg_pocket")
-        end
+--create hidden clone planets for all vanilla planets to host pocketDims
+local pocketPlanetByVanilla = {}
+for i, name in ipairs(POCKET_HOST_WORLDS) do
+    local basePlanet = data.raw.planet and data.raw.planet[name]
+    if basePlanet then
+        local pocketName = pocketNames.byHost[name]
+        local clone = table.deepcopy(basePlanet)
+        clone.name = pocketName
+        clone.hidden = true
+        clone.hidden_in_factoriopedia = true
+        clone.draw_orbit = false
+        clone.auto_save_on_first_trip = false
+        clone.map_seed_offset = (clone.map_seed_offset or 0) + 10000 + i * 1000
+        clone.localised_name = basePlanet.localised_name or {"space-location-name." .. name}
+        clone.localised_description = basePlanet.localised_description or {"space-location-description." .. name}
+        data:extend({clone})
+        pocketPlanetByVanilla[name] = pocketName
     end
 end
 
---allow out-of-map to be selected via map_gen_settings (probability -inf so it never spawns unless explicitly overridden)
-if data.raw.tile["out-of-map"] and not data.raw.tile["out-of-map"].autoplace then
-    data.raw.tile["out-of-map"].autoplace = {
-        probability_expression = "-inf",
-    }
+--assign each vanilla planet's soundtracks to its corresponding pocketDim planet
+for _, track in pairs(data.raw["ambient-sound"] or {}) do
+    if (track.track_type == "main-track" or track.track_type == "interlude") and not track.play_on_all_surfaces then
+        if track.planets then
+            local toAdd = {}
+            for _, planet in pairs(track.planets) do
+                local pocketName = pocketPlanetByVanilla[planet]
+                if pocketName then
+                    toAdd[#toAdd + 1] = pocketName
+                end
+            end
+            for _, pocketName in ipairs(toAdd) do
+                table.insert(track.planets, pocketName)
+            end
+        end
+    end
 end

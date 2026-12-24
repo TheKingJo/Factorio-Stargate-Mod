@@ -247,8 +247,18 @@ stargate = {
 
     ThrowAlert = function(self, forces)
         if self.manual or self.notifications == 0 or self.notifications == 1 and not forces then return end
-        local message = {"alert_gate_opened", {""}, {"space-location-name."..self.entity.surface.name}}
-        if forces then message = {"alert_gate_opened", {"alert_gate_opened_unsc"}, {"space-location-name."..self.entity.surface.name}} end
+        local surfaceName = self.entity.surface.name
+        local locName = {"space-location-name."..surfaceName}
+        if util.isPocketSurface(surfaceName) then
+            local location = self.pocketLocation or Pocket.getLocationAt(self.entity.surface, self.entity.position)
+            if location and location.address and location.address.name then
+                locName = location.address.name
+            else
+                locName = {"space-location-name."..util.getPocketHostWorld(surfaceName)}
+            end
+        end
+        local message = {"alert_gate_opened", {""}, locName}
+        if forces then message = {"alert_gate_opened", {"alert_gate_opened_unsc"}, locName} end
 
         self.childs.tpArea.force.add_custom_alert(
             self.entity,
@@ -402,7 +412,7 @@ Gate = {}
 Address = {}
 
 function Address.addAddressToGlobal(planetName, address)
-    if not game.planets[planetName] then return end
+    if not game.planets[planetName] or util.isPocketSurface(planetName) then return end
     storage.addresses[planetName] = storage.addresses[planetName] or {string = address, table = util.stringToDict(address)}
 end
 
@@ -575,15 +585,17 @@ function Address.syncPlanets()
 
     --generate addresses for all planets that don't have one yet
     for planetName, _ in pairs(game.planets) do
-        local isNew = storage.addresses[planetName] == nil
-        if isNew then
-            Address.addAddressToGlobal(planetName, Address.generateAddress(planetName))
-        end
-
-        for _, force in pairs(game.forces) do
-            util.forceSurfaceSetup(force, planetName)
+        if not util.isPocketSurface(planetName) then
+            local isNew = storage.addresses[planetName] == nil
             if isNew then
-                GUI.RefreshAllAddBks(force.name)
+                Address.addAddressToGlobal(planetName, Address.generateAddress(planetName))
+            end
+
+            for _, force in pairs(game.forces) do
+                util.forceSurfaceSetup(force, planetName)
+                if isNew then
+                    GUI.RefreshAllAddBks(force.name)
+                end
             end
         end
     end
@@ -761,11 +773,15 @@ function Gate.gateTransit(gate, player, vehicle)
         util.playSoundOnSurface(gate.entity.surface, gate.pos, util.randomSound("kj_stargate_iris_hit_", 3))
     else
         if player ~= nil then
+            local fromSurface = player.physical_surface
             player.teleport(
                 Gate.findFreeTeleportArea(gate, player.character.name, pos),
                 surface
             )
             player.opened = nil
+            if fromSurface == surface and util.isPocketSurface(surface) then
+                Pocket.unchartUnusedAreas(player.force)
+            end
         end
 
         if vehicle ~= nil and vehicle.name ~= "kj_stargate_ring" then
