@@ -705,6 +705,13 @@ function Chunk(e)
                 return
             end
 
+            if surface.name ~= "nauvis" then
+                local chance = settings.global["kj_stargate_gate_spawn_chance"].value
+                if math.random(1, 100) >= chance then
+                    return
+                end
+            end
+
             local pos
             local i = 0
             repeat

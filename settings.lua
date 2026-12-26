@@ -42,4 +42,13 @@ data:extend({
 		allowed_values = {1,2,3,4,5},
 		order = "kj_stargate_randomStar_difficulty",
 	},
+	{
+		type = "int-setting",
+		name = "kj_stargate_gate_spawn_chance",
+		setting_type = "runtime-global",
+		default_value = 50,
+		minimum_value = 1,
+		maximum_value = 100,
+		order = "kj_stargate_gate_spawn_chance",
+	},
 })
