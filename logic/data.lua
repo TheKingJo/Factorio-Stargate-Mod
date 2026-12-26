@@ -757,23 +757,24 @@ function Gate.findFreeTeleportArea(gate, name, pos)
     return teleportPosition
 end
 
-function Gate.gateTransit(gate, player, vehicle)
+function Gate.gateTransit(gate, player, vehicle, isRemote)
     local pos = util.vector2Add(gate.pos, {x = 0, y = entOffY.sg})
     local surface = gate.entity.surface
-    if not player then
+    if not player or (isRemote and vehicle) then
         util.playSoundOnSurface(vehicle.surface, vehicle.position, util.randomSound("kj_stargate_enter-", 3))
     else
         util.playSoundOnSurface(player.surface, player.position, util.randomSound("kj_stargate_enter-", 3))
     end
 
     if gate.childs.iris ~= nil and gate.childs.iris.power_switch_state == true then
-        if player ~= nil then player.character.die("neutral", gate.childs.iris) end
+        if player ~= nil and not isRemote and player.character then player.character.die("neutral", gate.childs.iris) end
         if vehicle ~= nil then vehicle.die("neutral", gate.childs.iris) end
 
         util.playSoundOnSurface(gate.entity.surface, gate.pos, util.randomSound("kj_stargate_iris_hit_", 3))
     else
-        if player ~= nil then
-            local fromSurface = player.physical_surface
+        local fromSurface = (vehicle and vehicle.surface) or (player and player.physical_surface)
+
+        if player ~= nil and not isRemote then
             player.teleport(
                 Gate.findFreeTeleportArea(gate, player.character.name, pos),
                 surface
@@ -788,24 +789,52 @@ function Gate.gateTransit(gate, player, vehicle)
             local speed = vehicle.speed
             local collBox = vehicle.prototype.collision_box
             local extraDistance = (math.abs(collBox.left_top.y) + math.abs(collBox.right_bottom.y)) / 2
+            local destPos = Gate.findFreeTeleportArea(gate, vehicle.name, util.vector2Add(pos, {x = 0, y = extraDistance + 0.25}))
 
-            vehicle.teleport(
-                Gate.findFreeTeleportArea(gate, vehicle.name, util.vector2Add(pos, {x = 0, y = extraDistance + 0.25})),
-                surface
-            )
+            if isRemote then
+                vehicle.set_driver(nil)
+            end
+
+            vehicle.teleport(destPos, surface)
             --flip car in certain value ranges
             vehicle.orientation = (vehicle.orientation < 0.25 or vehicle.orientation > 0.75) and 0.5 or 0
             vehicle.speed = speed
             if player ~= nil then
-                vehicle.set_driver(player)
-                player.riding_state = {acceleration = defines.riding.acceleration.nothing, direction = defines.riding.direction.straight}
+                if isRemote then
+                    --chart destination before switching remote view so the player has immediate vision
+                    if util.isPocketSurface(surface) then
+                        Pocket.chartAround(player.force, surface, destPos)
+                    else
+                        player.force.chart(surface, {
+                            {destPos.x - 48, destPos.y - 48},
+                            {destPos.x + 48, destPos.y + 48},
+                        })
+                    end
+
+                    local ok = pcall(player.set_controller, {
+                        type = defines.controllers.remote,
+                        surface = surface,
+                        position = destPos,
+                    })
+                    if ok then
+                        vehicle.set_driver(player)
+                        player.riding_state = {acceleration = defines.riding.acceleration.nothing, direction = defines.riding.direction.straight}
+                    end
+
+                    if util.isPocketSurface(fromSurface) then
+                        Pocket.unchartUnusedAreas(player.force)
+                    end
+                else
+                    vehicle.set_driver(player)
+                    player.riding_state = {acceleration = defines.riding.acceleration.nothing, direction = defines.riding.direction.straight}
+                end
             end
 
-            local duration = math.max(1, (1 / math.abs(speed)))
+            local duration = math.max(1, (1 / math.max(math.abs(speed), 0.01)))
             table.insert(storage.tasks.vehicles, {tick = game.tick + duration, vehicle = vehicle})
 
             storage.ignoredEntities[vehicle.unit_number] = game.tick + 10
-        else
+        elseif player ~= nil and not isRemote then
             local duration = math.max(5, (1 / player.character_running_speed) * 2.25)
             table.insert(storage.tasks.players, {tick = game.tick + duration, player = player})
         end

@@ -101,14 +101,17 @@ function OnNthTickPlayer(e)
     if not storage.stargate then return end
     for _, player in pairs(game.players) do
         if not storage.stargate[player.surface.name] then goto continuePlayer end
+        local isRemote = player.controller_type == defines.controllers.remote
+        local vehicle = isRemote and player.vehicle or player.physical_vehicle
+        if isRemote and not vehicle then goto continuePlayer end
+        local checkPos = isRemote and player.position or player.physical_position
 
         for gID, gate in pairs(storage.stargate[player.surface.name]) do
             if gate.safeToTravel == true and gate.destination then
                 if gate.valid == true and gate.entity and gate.entity.valid then
                     if not gate.childs.iris or (gate.childs.iris and not gate.childs.iris.power_switch_state) then
-                        local vehicle = player.physical_vehicle
                         if (vehicle and vehicle.prototype.type == "spider-vehicle") then goto continueGate end
-                        if util.getDistance(player.physical_position, gate.childs.tpArea.position) > 13 then goto continueGate end
+                        if util.getDistance(checkPos, gate.childs.tpArea.position) > 13 then goto continueGate end
 
                         if vehicle == nil then --player not in vehicle
                             if player.character and util.boundingBoxesCollision(player.character.bounding_box, gate.childs.tpArea.bounding_box) then
@@ -119,17 +122,19 @@ function OnNthTickPlayer(e)
                                     player.character.die("neutral", player.character)
                                 end
                             end
-                        else --player in vehicle
+                        else --player in vehicle (physically or remote driving)
                             if storage.illegalCars[vehicle.name] then goto continueGate end
                             local iE = storage.ignoredEntities and storage.ignoredEntities[vehicle.unit_number]
                             if not iE or (iE and iE < game.tick) then
                                 if util.rotatedBoxInsideBoundingBox(vehicle.bounding_box, vehicle.orientation, gate.childs.tpArea.bounding_box) == true then
 
                                     if gate.travelDirection == "sender" then
-                                        Gate.gateTransit(gate.destination, player, vehicle)
+                                        Gate.gateTransit(gate.destination, player, vehicle, isRemote)
                                     else
-                                        player.character.die("neutral", player.character)
-                                        vehicle.die("neutral", player.character)
+                                        if not isRemote and player.character then
+                                            player.character.die("neutral", player.character)
+                                        end
+                                        vehicle.die("neutral", player.character or vehicle)
                                     end
                                     iE = nil
                                 end
@@ -569,6 +574,7 @@ end
 ---refreshes GDO GUIs
 function OnNthTickTasks2(e)
     Sky.checkDirtyAreas()
+    Pocket.chartRemoteDrivers()
 
     if #storage.openGUIs.GDO == 0 then return end
     for i = #storage.openGUIs.GDO, 1, -1 do

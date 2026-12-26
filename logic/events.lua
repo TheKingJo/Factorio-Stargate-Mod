@@ -818,3 +818,8 @@ function OnPlayerChangedSurface(e)
     local player = game.players[e.player_index]
     util.forceSurfaceSetup(player.force, player.surface.name)
 end
+
+function OnPlayerControllerChanged(e)
+    Sky.OnPlayerControllerChanged(e)
+    Pocket.OnPlayerControllerChanged(e)
+end

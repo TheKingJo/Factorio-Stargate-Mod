@@ -9,13 +9,29 @@ local RADIUS_CHUNKS = 14
 local RADIUS_TILES = RADIUS_CHUNKS * CHUNK
 local BUFFER_CHUNKS = 16
 local STRIDE_CHUNKS = RADIUS_CHUNKS * 2 + 1 + BUFFER_CHUNKS
+local REMOTE_CHART_RADIUS = 64
 
-local GROUND_FILL_TILE = {
-    nauvis = "landfill",
-    gleba = "landfill",
-    vulcanus = "foundation",
-    fulgora = "foundation",
-    aquilo = "ice-platform",
+--planet-specific natural ground tile palettes (ordered for smooth transitions)
+local NATURAL_GROUND_TILES = {
+    nauvis = {
+        {"grass-1", "grass-2", "grass-3", "grass-4", "dirt-4"},
+        {"dirt-1", "dirt-2", "dirt-3", "dirt-5", "dry-dirt"},
+        {"red-desert-0", "red-desert-1", "red-desert-2", "red-desert-3"},
+    },
+    vulcanus = {
+        {"volcanic-soil-dark", "volcanic-soil-light", "volcanic-ash-soil", "volcanic-ash-dark", "volcanic-ash-flats"},
+        {"volcanic-smooth-stone", "volcanic-ash-light", "volcanic-ash-flats", "volcanic-pumice-stones"},
+    },
+    fulgora = {
+        {"fulgoran-sand", "fulgoran-dust", "fulgoran-dunes", "fulgoran-rock"},
+    },
+    gleba = {
+        {"midland-cracked-lichen", "midland-cracked-lichen-dark", "midland-cracked-lichen-dull", "midland-turquoise-bark"},
+        {"midland-yellow-crust", "midland-yellow-crust-2", "midland-yellow-crust-3", "midland-cracked-lichen"},
+    },
+    aquilo = {
+        {"snow-flat", "snow-lumpy", "snow-patchy", "snow-crests", "ice-rough", "ice-smooth"},
+    },
 }
 
 function Pocket.getSurface(hostWorld, create)
@@ -155,19 +171,67 @@ local function isTileLiquidOrUnbuildable(tile)
         or tile.collides_with("water_tile")
 end
 
-local function tileNeedsFill(tile, requireBuildable)
-    if isTileLiquidOrUnbuildable(tile) then
-        return true
-    end
-    if requireBuildable and tile.collides_with("meltable") then
-        return true
+--picks a coherent natural tile palette for hostWorld, preferring the local biome if nearby solid ground exists
+local function pickGroundPalette(surface, center, hostWorld)
+    local palettes = NATURAL_GROUND_TILES[hostWorld] or NATURAL_GROUND_TILES.nauvis
+    local chosen = palettes[math.random(#palettes)]
+
+    if #palettes > 1 then
+        local counts = {}
+        local bestTile, bestCount = nil, 0
+        for dx = -24, 24, 4 do
+            for dy = -24, 24, 4 do
+                local tile = surface.get_tile(math.floor(center.x + dx), math.floor(center.y + dy))
+                if tile and tile.valid and not isTileLiquidOrUnbuildable(tile) then
+                    local c = (counts[tile.name] or 0) + 1
+                    counts[tile.name] = c
+                    if c > bestCount then
+                        bestCount = c
+                        bestTile = tile.name
+                    end
+                end
+            end
+        end
+
+        if bestTile then
+            for _, pal in ipairs(palettes) do
+                for _, tName in ipairs(pal) do
+                    if tName == bestTile then
+                        chosen = pal
+                        break
+                    end
+                end
+            end
+        end
     end
 
-    return false
+    local valid = {}
+    for _, tName in ipairs(chosen) do
+        if prototypes.tile[tName] then
+            valid[#valid + 1] = tName
+        end
+    end
+    if #valid == 0 then
+        valid[1] = "landfill"
+    end
+
+    return valid
 end
 
---clears blocking entities and fills non-solid tiles in area with host-appropriate ground fill
-local function ensureSolidGround(surface, area, hostWorld, requireBuildable)
+--smooth organic blend across a natural tile palette with slight per-tile randomness
+local function pickNaturalTile(palette, x, y, phaseX, phaseY)
+    if #palette == 1 then return palette[1] end
+
+    local n = (math.sin(x * 0.28 + phaseX) + math.cos(y * 0.28 + phaseY) + math.sin((x + y) * 0.17 + phaseX)) / 3
+    local t = (n + 1) * 0.5 + (math.random() - 0.5) * 0.22
+    local idx = math.max(1, math.min(#palette, math.floor(t * #palette) + 1))
+
+    return palette[idx]
+end
+
+--clears blocking entities and fills liquid/unbuildable tiles in area with natural planet terrain
+--when organic is true, adds a softly rounded natural shoreline around the required rectangle
+local function ensureSolidGround(surface, area, palette, phaseX, phaseY, organic)
     for _, ent in pairs(surface.find_entities_filtered{area = area}) do
         if ent.valid
                 and ent.type ~= "character"
@@ -177,39 +241,52 @@ local function ensureSolidGround(surface, area, hostWorld, requireBuildable)
         end
     end
 
-    local fillTile = GROUND_FILL_TILE[hostWorld] or "landfill"
-    local baseTiles, topTiles = {}, {}
-    local minX, maxX = math.floor(area.left_top.x), math.ceil(area.right_bottom.x) - 1
-    local minY, maxY = math.floor(area.left_top.y), math.ceil(area.right_bottom.y) - 1
+    local pad = organic and 2 or 0
+    local coreMinX, coreMaxX = math.floor(area.left_top.x), math.ceil(area.right_bottom.x) - 1
+    local coreMinY, coreMaxY = math.floor(area.left_top.y), math.ceil(area.right_bottom.y) - 1
+    local minX, maxX = coreMinX - pad, coreMaxX + pad
+    local minY, maxY = coreMinY - pad, coreMaxY + pad
+    local cx = (area.left_top.x + area.right_bottom.x) * 0.5
+    local cy = (area.left_top.y + area.right_bottom.y) * 0.5
+    local rx = (area.right_bottom.x - area.left_top.x) * 0.5 + 1.5
+    local ry = (area.right_bottom.y - area.left_top.y) * 0.5 + 1.5
 
+    local tiles = {}
     for x = minX, maxX do
         for y = minY, maxY do
-            local tile = surface.get_tile(x, y)
-            if tileNeedsFill(tile, requireBuildable) then
+            local insideCore = x >= coreMinX and x <= coreMaxX
+                and y >= coreMinY and y <= coreMaxY
+            local shouldCheck = insideCore
+
+            if not shouldCheck and organic then
+                local dx = (x + 0.5 - cx) / rx
+                local dy = (y + 0.5 - cy) / ry
+                local angle = math.atan2(dy, dx)
+                local wobble = 1 + 0.18 * math.sin(angle * 3 + phaseX) + 0.10 * math.cos(angle * 5 + phaseY)
+                shouldCheck = (dx * dx + dy * dy) <= (wobble * wobble)
+            end
+
+            if shouldCheck then
+                local tile = surface.get_tile(x, y)
                 if isTileLiquidOrUnbuildable(tile) then
-                    baseTiles[#baseTiles + 1] = {name = fillTile, position = {x, y}}
-                end
-                --Aquilo's ice/snow/ice-platform tiles are meltable and require concrete on top for buildings
-                if requireBuildable and (tile.collides_with("meltable") or fillTile == "ice-platform") then
-                    topTiles[#topTiles + 1] = {name = "concrete", position = {x, y}}
+                    tiles[#tiles + 1] = {
+                        name = pickNaturalTile(palette, x, y, phaseX, phaseY),
+                        position = {x, y},
+                    }
                 end
             end
         end
     end
 
-    if #baseTiles > 0 then
-        surface.set_tiles(baseTiles, true)
-    end
-    if #topTiles > 0 then
-        surface.set_tiles(topTiles, true)
+    if #tiles > 0 then
+        surface.set_tiles(tiles, true)
     end
 end
 
 --ensures a walkable 2-tile-wide L-shaped path between two positions (fills unwalkable tiles & clears cliffs)
-local function ensureWalkway(surface, fromPos, toPos, hostWorld)
+local function ensureWalkway(surface, fromPos, toPos, palette, phaseX, phaseY)
     local x1, y1 = math.floor(fromPos.x), math.floor(fromPos.y)
     local x2, y2 = math.floor(toPos.x), math.floor(toPos.y)
-    local fillTile = GROUND_FILL_TILE[hostWorld] or "landfill"
 
     local segments = {
         {
@@ -237,7 +314,10 @@ local function ensureWalkway(surface, fromPos, toPos, hostWorld)
                     seen[key] = true
                     local tile = surface.get_tile(x, y)
                     if tile.collides_with("player") then
-                        tiles[#tiles + 1] = {name = fillTile, position = {x, y}}
+                        tiles[#tiles + 1] = {
+                            name = pickNaturalTile(palette, x, y, phaseX, phaseY),
+                            position = {x, y},
+                        }
                     end
                 end
             end
@@ -282,6 +362,9 @@ function Pocket.createArea(pocketAddress)
     surface.request_to_generate_chunks(center, 1)
     surface.force_generate_chunk_requests()
 
+    local palette = pickGroundPalette(surface, center, hostWorld)
+    local phaseX, phaseY = math.random() * math.pi * 2, math.random() * math.pi * 2
+
     --find or prepare safe ground for the manual stargate (no 0,0 starting area spawn protection)
     local gatePos = surface.find_non_colliding_position(SGNAMES.placement, center, 24, 1)
     if not gatePos then
@@ -289,13 +372,13 @@ function Pocket.createArea(pocketAddress)
         ensureSolidGround(surface, {
             left_top = {x = gatePos.x - 6, y = gatePos.y - 5},
             right_bottom = {x = gatePos.x + 6, y = gatePos.y + 6},
-        }, hostWorld, true)
+        }, palette, phaseX, phaseY, true)
     else
         --ensure the teleport exit directly in front of the gate is clear and walkable
         ensureSolidGround(surface, {
             left_top = {x = gatePos.x - 3, y = gatePos.y + 2},
             right_bottom = {x = gatePos.x + 3, y = gatePos.y + 5},
-        }, hostWorld, false)
+        }, palette, phaseX, phaseY, false)
     end
 
     OnBuilt({entity = surface.create_entity{
@@ -325,11 +408,11 @@ function Pocket.createArea(pocketAddress)
         ensureSolidGround(surface, {
             left_top = {x = dhdPos.x - 2, y = dhdPos.y - 2},
             right_bottom = {x = dhdPos.x + 2, y = dhdPos.y + 2},
-        }, hostWorld, true)
+        }, palette, phaseX, phaseY, true)
     end
 
     --ensure walkable connection between the gate front exit and the DHD
-    ensureWalkway(surface, {x = gatePos.x, y = gatePos.y + 3}, dhdPos, hostWorld)
+    ensureWalkway(surface, {x = gatePos.x, y = gatePos.y + 3}, dhdPos, palette, phaseX, phaseY)
 
     local dhdEnt = surface.create_entity{
         name = SGNAMES.dhdName,
@@ -432,7 +515,31 @@ local function unchartLocation(force, location, surface)
     end
 end
 
---uncharts all pocket dimension zones that currently have no player of this force on them
+--charts a live area around a position on a pocket surface (e.g. for remote-driven vehicles)
+function Pocket.chartAround(force, surface, position)
+    if not force or not force.valid or not surface or not surface.valid or not position then return end
+
+    local px = position.x or position[1]
+    local py = position.y or position[2]
+    force.chart(surface, {
+        {px - REMOTE_CHART_RADIUS, py - REMOTE_CHART_RADIUS},
+        {px + REMOTE_CHART_RADIUS, py + REMOTE_CHART_RADIUS},
+    })
+end
+
+--keeps the area around actively remote-driven vehicles on pocket surfaces charted
+function Pocket.chartRemoteDrivers()
+    for _, player in pairs(game.connected_players) do
+        if player.valid
+                and player.controller_type == defines.controllers.remote
+                and player.vehicle and player.vehicle.valid
+                and util.isPocketSurface(player.surface) then
+            Pocket.chartAround(player.force, player.surface, player.vehicle.position)
+        end
+    end
+end
+
+--uncharts all pocket dimension zones that currently have no player of this force on them (physically or in remote view)
 function Pocket.unchartUnusedAreas(force)
     if not force or not force.valid then return end
     local pocketDim = storage.pocketDimAddresses
@@ -440,9 +547,16 @@ function Pocket.unchartUnusedAreas(force)
 
     local occupied = {}
     for _, player in pairs(force.connected_players) do
-        if player.valid and util.isPocketSurface(player.physical_surface) then
-            local location = Pocket.getLocationAt(player.physical_surface, player.physical_position)
-            if location then occupied[location] = true end
+        if player.valid then
+            if util.isPocketSurface(player.physical_surface) then
+                local location = Pocket.getLocationAt(player.physical_surface, player.physical_position)
+                if location then occupied[location] = true end
+            end
+            if player.controller_type == defines.controllers.remote and util.isPocketSurface(player.surface) then
+                local pos = (player.vehicle and player.vehicle.valid) and player.vehicle.position or player.position
+                local location = Pocket.getLocationAt(player.surface, pos)
+                if location then occupied[location] = true end
+            end
         end
     end
 
@@ -499,6 +613,13 @@ function Pocket.blockRadar(e)
 end
 
 function Pocket.OnPlayerChangedSurface(e)
+    local player = game.players[e.player_index]
+
+    if not player or not player.valid then return end
+    Pocket.unchartUnusedAreas(player.force)
+end
+
+function Pocket.OnPlayerControllerChanged(e)
     local player = game.players[e.player_index]
 
     if not player or not player.valid then return end
