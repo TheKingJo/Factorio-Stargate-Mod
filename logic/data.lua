@@ -855,6 +855,7 @@ function Gate.gateTransit(gate, player, vehicle, isRemote)
 end
 
 function Gate.gateTransitUnit(gate, unit)
+    if storage.illegalUnits and storage.illegalUnits[unit.name] then return end
     local pos = util.vector2Add(gate.pos, {x = 0, y = entOffY.sg})
     local surface = gate.entity.surface
     util.playSoundOnSurface(unit.surface, unit.position, util.randomSound("kj_stargate_enter-", 3))
@@ -864,25 +865,27 @@ function Gate.gateTransitUnit(gate, unit)
 
         util.playSoundOnSurface(gate.entity.surface, gate.pos, util.randomSound("kj_stargate_iris_hit_", 3))
     else
-        --if unit.name no in a list of forbidden units then
-            local speed = unit.speed
-            local collBox = unit.prototype.collision_box
-            local extraDistance = (math.abs(collBox.left_top.y) + math.abs(collBox.right_bottom.y)) / 2
-            local position = Gate.findFreeTeleportArea(gate, unit.name, util.vector2Add(pos, {x = 0, y = extraDistance + 0.25}))
+        local speed = unit.speed
+        local collBox = unit.prototype.collision_box
+        local extraDistance = (math.abs(collBox.left_top.y) + math.abs(collBox.right_bottom.y)) / 2
+        local position = Gate.findFreeTeleportArea(gate, unit.name, util.vector2Add(pos, {x = 0, y = extraDistance + 0.25}))
 
-            local newUnit = unit.clone({
-                position = position,
-                surface = surface,
-                force = unit.force,
-            })
-            --flip unit in certain value ranges
-            newUnit.orientation = (unit.orientation < 0.25 or unit.orientation > 0.75) and 0.5 or 0
+        local newUnit = unit.clone({
+            position = position,
+            surface = surface,
+            force = unit.force,
+        })
+        if newUnit and newUnit.valid then
+            newUnit.orientation = 0.5
             newUnit.speed = speed
             newUnit.health = unit.health
 
+            local exitTarget = util.vector2Add(position, {0, 6})
+            exitTarget = surface.find_non_colliding_position(unit.name, exitTarget, 4, 0.5) or exitTarget
             newUnit.commandable.set_command({
                 type = defines.command.go_to_location,
-                destination = util.vector2Add(position, {0, 4}),
+                destination = exitTarget,
+                radius = 1,
                 distraction = defines.distraction.none,
             })
 
@@ -890,15 +893,15 @@ function Gate.gateTransitUnit(gate, unit)
             storage.ignoredEntities[newUnit.unit_number] = game.tick + 10
 
             unit.destroy()
+        end
 
-            table.insert(storage.tasks.delayedSounds, {
-                tick = game.tick + 5,
-                surface = surface,
-                position = gate.pos,
-                sound = util.randomSound("kj_stargate_enter-", 3)
+        table.insert(storage.tasks.delayedSounds, {
+            tick = game.tick + 5,
+            surface = surface,
+            position = gate.pos,
+            sound = util.randomSound("kj_stargate_enter-", 3)
 
-            })
-        --end
+        })
     end
 
     local activeGate = storage.tasks.activeGates[gate.id]

@@ -175,6 +175,7 @@ function OnNthTickPlayer(e)
                         ::continue::
                     end
                     for _, unit in pairs(units) do
+                        if storage.illegalUnits and storage.illegalUnits[unit.name] then goto continueUnit end
                         local iE = storage.ignoredEntities and storage.ignoredEntities[unit.unit_number]
                         if not iE or (iE and iE < game.tick) then
                             if util.rotatedBoxInsideBoundingBox(unit.bounding_box, unit.orientation, gate.childs.tpArea.bounding_box) == true then
@@ -187,6 +188,7 @@ function OnNthTickPlayer(e)
                                 iE = nil
                             end
                         end
+                        ::continueUnit::
                     end
                 end
             end

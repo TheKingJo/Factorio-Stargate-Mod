@@ -8,6 +8,7 @@ function InitStorage()
         ignoredEntities = true, --vehicles that were just teleported are ignored for some ticks so they dont teleport constantly back and forth
         autoGenGates = true,
         illegalCars = true,
+        illegalUnits = true,
         electricPoles = true,
         corpses = true,
         irisedGates = true,
@@ -51,6 +52,14 @@ function InitStorage()
     end
     storage.illegalCars["heli-entity-_-"] = true
     storage.illegalCars["scout-heli-entity-_-"] = true
+
+    local units = prototypes.get_entity_filtered({{filter = "type", type = "unit"}})
+    for name, unit in pairs(units) do
+        local collBox = unit.collision_box
+        if math.abs(collBox.left_top.x) + math.abs(collBox.right_bottom.x) > 3 then
+            storage.illegalUnits[name] = true
+        end
+    end
 
     Sky.initStorage()
 end
