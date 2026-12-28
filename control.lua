@@ -19,6 +19,10 @@ if script.active_mods["kj_vehicles"] then
 end
 --seed: 163867536
 
+commands.add_command("pdFix", nil, function()
+    storage.pocketDims = table.deepcopy(storage.pocketDimAddresses)
+end)
+
 commands.add_command("pdChance", nil, function(command)
     local chance = tonumber(command.parameter)
     if type(chance) == "number" then
@@ -137,7 +141,7 @@ script.on_event(defines.events.on_player_changed_force, OnPlayerChangedForce)
 script.on_event(defines.events.on_selected_entity_changed, Sky.OnSelectedEntityChanged)
 
 script.on_event(defines.events.on_tick, OnTick)
-script.on_nth_tick(10*60*60, OnNthTickLong)
+script.on_nth_tick(2.5*60*60, OnNthTickLong)
 script.on_nth_tick(30*60, OnNthTickCleanup)
 script.on_nth_tick(60, OnNthTickTasks)
 script.on_nth_tick(15, OnNthTickTasks2)

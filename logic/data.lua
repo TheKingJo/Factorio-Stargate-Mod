@@ -458,12 +458,12 @@ function Address.findOrMakePocketDimension(address, forceN)
             end
         end
     else --pocket dim adds doesnt exist at all, initiate and roll dice for existing
-        local addresses = storage.pocketDimAddresses.addresses
+        local addresses = storage.pocketDims.addresses
         table.insert(addresses, {
             table = util.stringToDict(address),
             attempts = {address},
             forces = {[forceN] = true},
-            name = "PD-"..(#storage.pocketDimAddresses.addresses + 1)
+            name = "PD-"..(#storage.pocketDims.addresses + 1)
         })
         local add = addresses[#addresses]
 
@@ -484,7 +484,7 @@ end
 function Address.checkForPocketDimAddressInGlobal(address)
     local addressTable = util.stringToArray(address)
 
-    for _, pDAddress in pairs(storage.pocketDimAddresses.addresses) do
+    for _, pDAddress in pairs(storage.pocketDims.addresses) do
         if pDAddress.string and pDAddress.string == address then
             return true, pDAddress --gate actually existing because string is set
         end
@@ -632,8 +632,8 @@ function Gate.deactivateGate(gate, override)
     end
     if gate.entity and gate.entity.valid then
         if not gate.unminable then
-        gate.entity.minable_flag = true
-    end
+            gate.entity.minable_flag = true
+        end
 
         util.playSoundOnSurface(gate.entity.surface, gate.pos, "kj_stargate_close")
 
@@ -664,12 +664,10 @@ function Gate.activateGate(gate, pov)
             storage.tasks.busyDhds[gate.dhd.id] = nil
         end
     end
-    if pov ~= nil then
-        if pov == true or settings.global["kj_stargate_twoWayTravel"].value == true then
-            gate.travelDirection = "sender"
-        else
-            gate.travelDirection = "receiver"
-        end
+    if pov or settings.global["kj_stargate_twoWayTravel"].value == true then
+        gate.travelDirection = "sender"
+    else
+        gate.travelDirection = "receiver"
     end
     gate.active = true
     gate.childs.soundEnt = gate.entity.surface.create_entity{

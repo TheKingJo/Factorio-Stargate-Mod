@@ -61,7 +61,7 @@ local function isTileInLocation(x, y, location)
 end
 
 local function getLocationForChunk(surfaceName, chunkPos)
-    local pocketDim = storage.pocketDimAddresses
+    local pocketDim = storage.pocketDims
     if not pocketDim or not pocketDim.locations then return nil end
 
     local hostWorld = util.getPocketHostWorld(surfaceName)
@@ -123,7 +123,7 @@ local NAME_SYLLABLES = {
 }
 
 local function isPocketNameUsed(name)
-    local pocketDim = storage.pocketDimAddresses
+    local pocketDim = storage.pocketDims
 
     for _, addr in pairs(pocketDim.addresses) do
         if addr.name == name then return true end
@@ -332,7 +332,7 @@ end
 --creates a new circular pocket dimension zone on the host planet's dedicated pocket planet,
 --spawns an unminable manual gate + DHD, and returns the gate object
 function Pocket.createArea(pocketAddress)
-    local pocketDim = storage.pocketDimAddresses
+    local pocketDim = storage.pocketDims
     local hostWorld = pickRandomHostWorld()
     pocketDim.locations[hostWorld] = pocketDim.locations[hostWorld] or {}
     local hostLocs = pocketDim.locations[hostWorld]
@@ -542,7 +542,7 @@ end
 --uncharts all pocket dimension zones that currently have no player of this force on them (physically or in remote view)
 function Pocket.unchartUnusedAreas(force)
     if not force or not force.valid then return end
-    local pocketDim = storage.pocketDimAddresses
+    local pocketDim = storage.pocketDims
     if not pocketDim or not pocketDim.locations then return end
 
     local occupied = {}
@@ -651,7 +651,7 @@ function Pocket.OnPlayerDied(e)
     if util.isPocketSurface(player.physical_surface) then
         local location = Pocket.getLocationAt(player.physical_surface, player.physical_position)
         if location then
-            local pocketDim = storage.pocketDimAddresses
+            local pocketDim = storage.pocketDims
             pocketDim.respawns = pocketDim.respawns or {}
             pocketDim.respawns[player.index] = location
 
@@ -671,7 +671,7 @@ function Pocket.OnPlayerRespawned(e)
     local player = game.players[e.player_index]
     if not player or not player.valid then return end
 
-    local pocketDim = storage.pocketDimAddresses
+    local pocketDim = storage.pocketDims
     local location = pocketDim and pocketDim.respawns and pocketDim.respawns[player.index]
     if pocketDim and pocketDim.respawns then
         pocketDim.respawns[player.index] = nil
@@ -723,7 +723,7 @@ function Pocket.OnPreSurfaceDeleted(e)
     local hostWorld = util.getPocketHostWorld(surface)
     if not hostWorld then return end
 
-    local pocketDim = storage.pocketDimAddresses
+    local pocketDim = storage.pocketDims
     if not pocketDim then return end
 
     if pocketDim.locations then

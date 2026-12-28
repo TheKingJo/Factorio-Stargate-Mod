@@ -3,7 +3,7 @@ GUI = {}
 function GUI.AddressBookTriggered(e, refresh)
     local player = game.players[e.player_index]
     local gates = storage.addressBook[player.force.name]
-    local pocketDimAdds = storage.pocketDimAddresses.addresses
+    local pocketDimAdds = storage.pocketDims.addresses
     local gui, refs = player.gui.screen.addBk, nil
 
     if not gui then

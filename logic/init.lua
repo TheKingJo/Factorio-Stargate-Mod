@@ -1,31 +1,30 @@
 function InitStorage()
     local properties = {
-        dhd = true,
-        stargate = true,
-        tasks = true,
-        addresses = true,
-        pocketDimAddresses = {addresses = {}, locations = {}, respawns = {}},
+        dhd = true,      --id:dhd collection of dhds
+        stargate = true, --id:gate collection of gates
+        tasks = true,    --collection of task collections for various tasks (:
+        addresses = true, --holds all existing addresses, sorted by surface
+        pocketDims = {addresses = {}, locations = {}, respawns = {}}, --holds all pocketDim addresses + locations + respawn corrections
         ignoredEntities = true, --vehicles that were just teleported are ignored for some ticks so they dont teleport constantly back and forth
-        autoGenGates = true,
-        illegalCars = true,
-        illegalUnits = true,
-        electricPoles = true,
-        corpses = true,
-        irisedGates = true,
-        openGUIs = {DHD = {}, GDO = {}, GDOIris = {}, AddBk = {}},
-        addressBook = true,
+        autoGenGates = true,  --keeps track if planet already has auto generated gate,dhd
+        illegalCars = true,   --collection of cars  to ignore for teleportation
+        illegalUnits = true,  --collection of units to ignore for teleportation
+        electricPoles = true, --id:ent collection for direct access
+        corpses = true,      --notes down any corpsed created by iris death for possible deletion
+        irisedGates = true,  --id:gate collection for direct access
+        openGUIs = {DHD = {}, GDO = {}, GDOIris = {}, AddBk = {}}, --keeps track of all opened GUIs
+        addressBook = true,  --logs all noted addresses per force
     }
     local tasks = {
-        activeGates = true,
-        busyDhds = true, -- tracks the resets of dhd after x time
-        eventHorizons = true,
-        vehicles = true,
-        players = true,
-        units = true,
-        delayedSounds = true,
-        delayedTurnOffs = true,
-        signaledGates = true,
-        syncDHDGates = true,
+        activeGates = true,  --holds all active gates for deactivation after x time (extendable by travels)
+        busyDhds = true,     --tracks the resets of dhd after x time
+        eventHorizons = true,--delayed eH animation + woosh dmg area creation
+        vehicles = true, --tracks all vehicles in transit for forced downward motion
+        players = true,  --^same but with players
+        delayedSounds = true,   --delayed (transition) sounds so player hears them when arriving
+        delayedTurnOffs = true, --turns off gate's function delayed so it matches vanishing EH animation
+        signaledGates = true, --sGate dialing task
+        syncDHDGates = true,  --dhd gate syncing gimmic task
     }
     for prop, value in pairs(properties) do
         if value == true then
@@ -141,7 +140,7 @@ end
             table = {A = true, B = true, ...}
         }
     },
-    pocketDimAddresses = {
+    pocketDims = {
         addresses = {
             {
                 name = "Saas",

@@ -27,11 +27,12 @@ function OnTick(e)
         for i = #vehicles, 1, -1 do
             local vehicle = vehicles[i]
             if vehicle.vehicle.valid then
-                if game.tick > vehicle.tick then
+                if game.tick < vehicle.tick then
                     local driver = vehicle.vehicle.get_driver()
                     if driver then
                         driver.riding_state = {acceleration = defines.riding.acceleration.nothing, direction = defines.riding.direction.straight}
                     end
+                else
                     table.remove(storage.tasks.vehicles, i)
                 end
             else
@@ -49,7 +50,7 @@ function OnTick(e)
             end
         end
     end
-    if eventHorizons then
+    if next(eventHorizons) then
         for id, eH in pairs(eventHorizons) do
             if game.tick > eH.tick then
                 local effectPos1 = util.vector2Add(eH.gate.pos, {x = 0, y = entOffY.eff1})
@@ -82,7 +83,7 @@ function OnTick(e)
             end
         end
     end
-    if delayedTurnOffs then
+    if next(delayedTurnOffs) then
         for id, dTO in pairs(delayedTurnOffs) do
             if game.tick > dTO.tick then
                 dTO.gate.safeToTravel = false
@@ -553,12 +554,13 @@ function OnNthTickTasks(e)
     end
 end
 
---10 min
+--2,5 min
 --lets manual stargates dial sync themselfs (just a gimmic)
 function OnNthTickLong(e)
     for _, planet in pairs(storage.stargate) do
         for _, gate in pairs(planet) do
             if gate.manual and gate.dhd and not gate.active then
+                if math.random(4) > 1 then return end --25% chance aka every 10 min on avg
                 gate.dhd:Reset()
                 gate:Reset()
                 gate.dhd.operable = false
