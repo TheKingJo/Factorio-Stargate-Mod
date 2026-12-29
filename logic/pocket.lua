@@ -46,6 +46,14 @@ function Pocket.getSurface(hostWorld, create)
 
     surface = planet.create_surface()
 
+    --apply host planet's map_gen_settings since hidden clone prototype omits them to stay hidden from new-game map generator sliders
+    local basePlanet = game.planets[hostWorld]
+    if basePlanet and basePlanet.prototype and basePlanet.prototype.map_gen_settings then
+        local mgs = table.deepcopy(basePlanet.prototype.map_gen_settings)
+        mgs.seed = surface.map_gen_settings.seed
+        surface.map_gen_settings = mgs
+    end
+
     for _, force in pairs(game.forces) do
         force.set_surface_hidden(surface, true)
     end
@@ -492,6 +500,11 @@ function Pocket.OnChunkGenerated(e)
         for _, ent in pairs(surface.find_entities_filtered{area = area}) do
             if ent.valid and ent.type ~= "character" and not isTileInLocation(ent.position.x, ent.position.y, location) then
                 ent.destroy()
+            end
+        end
+        for _, decoration in pairs(surface.find_decoratives_filtered{area = area}) do
+            if not isTileInLocation(decoration.position.x + 0.5, decoration.position.y + 0.5, location) then
+                surface.destroy_decoratives{position = decoration.position}
             end
         end
         surface.set_tiles(tiles, true)

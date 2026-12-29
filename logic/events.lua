@@ -694,29 +694,23 @@ function Chunk(e)
     elseif util.isPocketSurface(e.surface) then
         Pocket.OnChunkGenerated(e)
     else
-        local position = e.position
         local surface = e.surface
         if surface.platform ~= nil then return end
 
-        if position.x == 0 and position.y == 0 then
-            if not storage.autoGenGates[surface.name] then
-                storage.autoGenGates[surface.name] = true
-            else
-                return
-            end
+        if not storage.autoGenGates[surface.name] then
+            storage.autoGenGates[surface.name] = true
 
             if surface.name ~= "nauvis" then
                 local chance = settings.global["kj_stargate_gate_spawn_chance"].value
-                if math.random(1, 100) >= chance then
+                if math.random(1, 100) > chance then
                     return
                 end
             end
 
-            local pos
-            local i = 0
+            local pos, i = nil, 0
             repeat
                 i = i + 1
-                pos = {math.random(-100,100), math.random(-100,100)}
+                pos = {math.random(-90,90), math.random(-90,90)}
                 pos = surface.find_non_colliding_position("kj_stargate_auto_gen", pos, 5, 1, false)
             until pos ~= nil or i == 20
 
@@ -724,22 +718,29 @@ function Chunk(e)
                 pos = surface.find_non_colliding_position("kj_stargate_auto_gen", {0,0}, 1000, 1, false)
             end
 
-            if pos ~= nil then
-                local ent = surface.create_entity{
-                    name = "kj_stargate_auto_gen",
-                    position = pos,
-                    force = "neutral",
-                }
-                ent.graphics_variation = math.random(1,4)
-                ent = surface.create_entity{
-                    name = "kj_dhd_auto_gen",
-                    position = pos,
-                    force = "neutral",
-                }
-                ent.graphics_variation = math.random(1,4)
-                game.print("Placed stargate and dhd at [gps="..pos.x..","..pos.y..","..surface.name.."]. Needed "..i.." attempts.")
-            else
-                game.print("Couldn't place stargate and dhd on "..surface.name.."! Starting area too crowded.")
+
+            if pos == nil then
+                game.print({"autoGenGateFallback", surface.localised_name or (surface.planet and surface.planet.prototype.localised_name) or surface.name})
+                pos = {x = 0, y = 0}
+            end
+
+            local ent = surface.create_entity{
+                name = "kj_stargate_auto_gen",
+                position = pos,
+                force = "neutral",
+            }
+            ent.graphics_variation = math.random(1,4)
+            ent = surface.create_entity{
+                name = "kj_dhd_auto_gen",
+                position = pos,
+                force = "neutral",
+            }
+            ent.graphics_variation = math.random(1,4)
+            local chunkPos = {x = math.floor(pos.x / 32), y = math.floor(pos.y / 32)}
+            for _, force in pairs(game.forces) do
+                if force.is_chunk_visible(surface, chunkPos) then
+                    force.print({"autoGenGatePlaced", "[gps="..pos.x..","..pos.y..","..surface.name.."]", i})
+                end
             end
         end
     end

@@ -230,10 +230,11 @@ data:extend({
 })
 data:extend({
     {
-        type = "simple-entity-with-owner",
+        type = "simple-entity",
         name = "kj_stargate_auto_gen",
         icon = modname.."/graphics/entities/stargate/remnant_icon.png",
         subgroup = "kj_stargate",
+        flags = {"placeable-neutral"},
         dying_explosion = "big-explosion",
         icon_size = 128,
         collision_box = {{-3, -3}, {3, 3}},
@@ -304,10 +305,11 @@ data:extend({
         },
     },
     {
-        type = "simple-entity-with-owner",
+        type = "simple-entity",
         name = "kj_dhd_auto_gen",
         icon = modname.."/graphics/entities/dhd/remnant_icon.png",
         subgroup = "kj_stargate",
+        flags = {"placeable-neutral"},
         dying_explosion = "big-explosion",
         icon_size = 128,
         collision_box = {{-1, -1}, {1, 1}},

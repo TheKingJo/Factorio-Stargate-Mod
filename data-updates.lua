@@ -30,12 +30,12 @@ for _, dmgType in pairs(data.raw["damage-type"]) do
         percent  = 100
     })
 
-    table.insert(data.raw["simple-entity-with-owner"]["kj_stargate_auto_gen"].resistances, {
+    table.insert(data.raw["simple-entity"]["kj_stargate_auto_gen"].resistances, {
         type = dmgType.name,
         decrease = 0,
         percent  = 100
     })
-    table.insert(data.raw["simple-entity-with-owner"]["kj_dhd_auto_gen"].resistances, {
+    table.insert(data.raw["simple-entity"]["kj_dhd_auto_gen"].resistances, {
         type = dmgType.name,
         decrease = 0,
         percent  = 100
@@ -55,6 +55,7 @@ for i, name in ipairs(POCKET_HOST_WORLDS) do
         clone.hidden_in_factoriopedia = true
         clone.draw_orbit = false
         clone.auto_save_on_first_trip = false
+        clone.map_gen_settings = nil
         clone.map_seed_offset = (clone.map_seed_offset or 0) + 10000 + i * 1000
         clone.localised_name = basePlanet.localised_name or {"space-location-name." .. name}
         clone.localised_description = basePlanet.localised_description or {"space-location-description." .. name}
