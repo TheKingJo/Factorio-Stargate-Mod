@@ -142,9 +142,9 @@ function GUI.GDOTriggered(e, refresh)
                 local sName = gate.entity.surface.name
                 local label = {"space-location-name."..sName}
                 if util.isPocketSurface(sName) then
-                    local loc = gate.pocketLocation or Pocket.getLocationAt(gate.entity.surface, gate.entity.position)
-                    if loc and loc.address and loc.address.name then
-                        label = loc.address.name
+                    local location = gate.pocketLocation or Pocket.getLocationAt(gate.entity.surface, gate.entity.position)
+                    if location and location.address and location.address.name then
+                        label = location.address.name
                     else
                         label = {"space-location-name."..util.getPocketHostWorld(sName)}
                     end

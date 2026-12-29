@@ -768,8 +768,8 @@ function Gate.gateTransit(gate, player, vehicle, isRemote)
     end
 
     if gate.childs.iris ~= nil and gate.childs.iris.power_switch_state == true then
-        if player ~= nil and not isRemote and player.character then player.character.die("neutral", gate.childs.iris) end
-        if vehicle ~= nil then vehicle.die("neutral", gate.childs.iris) end
+        if player ~= nil and not isRemote and player.character then player.character.die(gate.childs.iris.force, gate.childs.iris) end
+        if vehicle ~= nil then vehicle.die(gate.childs.iris.force, gate.childs.iris) end
 
         util.playSoundOnSurface(gate.entity.surface, gate.pos, util.randomSound("kj_stargate_iris_hit_", 3))
     else
@@ -781,6 +781,14 @@ function Gate.gateTransit(gate, player, vehicle, isRemote)
                 surface
             )
             player.opened = nil
+            Achievements.unlock("kj_sg_ach_first_transit", player)
+            if util.isPocketSurface(surface) then
+                local location = gate.pocketLocation or Pocket.getLocationAt(surface, gate.pos)
+                local key = location and location.address and location.address.string
+                if key then
+                    Achievements.trackUnique("kj_sg_ach_visit_exoplanets", player, key, 10)
+                end
+            end
             if fromSurface == surface and util.isPocketSurface(surface) then
                 Pocket.unchartUnusedAreas(player.force)
             end
@@ -862,7 +870,7 @@ function Gate.gateTransitUnit(gate, unit)
     util.playSoundOnSurface(unit.surface, unit.position, util.randomSound("kj_stargate_enter-", 3))
 
     if gate.childs.iris ~= nil and gate.childs.iris.power_switch_state == true then
-        unit.die("neutral", gate.childs.iris)
+        unit.die(gate.childs.iris.force, gate.childs.iris)
 
         util.playSoundOnSurface(gate.entity.surface, gate.pos, util.randomSound("kj_stargate_iris_hit_", 3))
     else

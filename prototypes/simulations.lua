@@ -376,7 +376,7 @@ simulations.gate = {
         local dhdGlyphs = {}
         for i = 1, 7 do
             dhdGlyphs[i] = rendering.draw_animation{
-                animation = "kj_stargate_dhd_" .. dhd.direction,
+                animation = "kj_stargate_dhd_"..dhd.direction,
                 animation_speed = 0,
                 animation_offset = 0,
                 target = dhd.position,
@@ -450,7 +450,7 @@ simulations.gate = {
                     chevrons.animation_offset = i
                     dhdGlyphs[i].animation_offset = dialOffsets[i]
                     surface.play_sound{
-                        path = "kj_stargate_dhd" .. math.random(1, 7),
+                        path = "kj_stargate_dhd"..math.random(1, 7),
                         position = gatePos,
                         volume_modifier = 1,
                     }
@@ -466,7 +466,7 @@ simulations.gate = {
                 surface.play_sound{path = "kj_stargate_open", position = gatePos, volume_modifier = 1}
 
                 buttonLight = rendering.draw_sprite{
-                    sprite = "kj_stargate_dhd_button_" .. dhd.direction,
+                    sprite = "kj_stargate_dhd_button_"..dhd.direction,
                     target = dhd.position,
                     surface = surface,
                     render_layer = "object",
@@ -816,7 +816,7 @@ simulations.s_gate = {
                         chevrons.animation_offset = i
                     end
                     sAnim1 = surface.create_entity{
-                        name = "kj_stargate_chevron_s_anim" .. (i == 7 and "2" or ""),
+                        name = "kj_stargate_chevron_s_anim"..(i == 7 and "2" or ""),
                         position = {gatePos.x, gatePos.y + 1.5},
                     }
                     sAnim2 = surface.create_entity{
@@ -1066,7 +1066,7 @@ simulations.iris_gate = {
             steps[#steps + 1] = {
                 init = function()
                     surface.play_sound{
-                        path = "kj_stargate_iris_hit_" .. math.random(1, 3),
+                        path = "kj_stargate_iris_hit_"..math.random(1, 3),
                         position = gatePos,
                         volume_modifier = 1,
                     }

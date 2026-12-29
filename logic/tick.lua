@@ -260,7 +260,6 @@ function OnNthTickSGateDialing(e)
                     for surf, address in pairs(storage.addresses) do --check all normal planet addresses
                         if surf ~= task.gate.entity.surface.name then --is not on same surface
                             if address.string.."poo" == task.gate:GetDestAddress() then
-                                game.print("Address found: "..surf)
                                 if task.gate:Connect(Gate.findRandomGateOnSurface(surf)) then
                                     success = true
                                 end
@@ -296,6 +295,7 @@ function OnNthTickSGateDialing(e)
             if success == true then
                 task.gate:SetSignalSenderStatus(true)
                 task.gate:SetEnergy("low")
+                Achievements.unlock("kj_sg_ach_first_sgate_connection", task.gate.childs.tpArea.force)
             else
                 task.gate:SetSignalSenderStatus(false)
                 task.gate.entity.minable_flag = true

@@ -57,8 +57,8 @@ for i, name in ipairs(POCKET_HOST_WORLDS) do
         clone.auto_save_on_first_trip = false
         clone.map_gen_settings = nil
         clone.map_seed_offset = (clone.map_seed_offset or 0) + 10000 + i * 1000
-        clone.localised_name = basePlanet.localised_name or {"space-location-name." .. name}
-        clone.localised_description = basePlanet.localised_description or {"space-location-description." .. name}
+        clone.localised_name = basePlanet.localised_name or {"space-location-name."..name}
+        clone.localised_description = basePlanet.localised_description or {"space-location-description."..name}
         data:extend({clone})
         pocketPlanetByVanilla[name] = pocketName
     end

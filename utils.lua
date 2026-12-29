@@ -603,7 +603,7 @@ function functions.poissonDiskSampling(area, min_distance, border_distance, atte
         --Check neighbors
         for ix = math.max(0, gx - 2), math.min(grid_width, gx + 2) do
             for iy = math.max(0, gy - 2), math.min(grid_height, gy + 2) do
-                local other = grid[ix .. ":" .. iy]
+                local other = grid[ix..":"..iy]
 
                 if other then
                     local dx = point.x - other.x
@@ -622,7 +622,7 @@ function functions.poissonDiskSampling(area, min_distance, border_distance, atte
     local function add_point(point)
         local gx, gy = grid_index(point.x, point.y)
 
-        grid[gx .. ":" .. gy] = point
+        grid[gx..":"..gy] = point
 
         points[#points + 1] = point
         active[#active + 1] = point

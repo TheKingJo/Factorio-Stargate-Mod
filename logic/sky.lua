@@ -546,7 +546,7 @@ function Sky.checkGlyph(forceN, planet, letter, glyphData)
                     if targetNode and targetNode ~= nodeIdx then
                         local n1 = math.min(nodeIdx, targetNode)
                         local n2 = math.max(nodeIdx, targetNode)
-                        local key = n1 .. "-" .. n2
+                        local key = n1.."-"..n2
 
                         if not actualEdges[key] then
                             actualEdges[key] = true
@@ -568,7 +568,7 @@ function Sky.checkGlyph(forceN, planet, letter, glyphData)
     for _, edge in ipairs(pattern.edges) do
         local n1 = math.min(edge[1], edge[2])
         local n2 = math.max(edge[1], edge[2])
-        local key = n1 .. "-" .. n2
+        local key = n1.."-"..n2
 
         if not reqEdges[key] then
             reqEdges[key] = true

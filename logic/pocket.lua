@@ -157,7 +157,7 @@ function Pocket.generateName(hostWorld)
         end
     end
 
-    return name .. "-" .. math.random(10, 99)
+    return name.."-"..math.random(10, 99)
 end
 
 local function pickRandomHostWorld()
@@ -317,7 +317,7 @@ local function ensureWalkway(surface, fromPos, toPos, palette, phaseX, phaseY)
 
         for x = seg.left_top.x, seg.right_bottom.x - 1 do
             for y = seg.left_top.y, seg.right_bottom.y - 1 do
-                local key = x .. ":" .. y
+                local key = x..":"..y
                 if not seen[key] then
                     seen[key] = true
                     local tile = surface.get_tile(x, y)

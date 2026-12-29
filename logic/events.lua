@@ -53,10 +53,11 @@ function OnBuilt(e)
             render_layer = "object",
             animation_speed = 0,
         }
+        local ownerForce = (e.player_index and game.players[e.player_index].force) or ent.force
         local childs = {
             tpArea = surface.create_entity{
                 name = SGNAMES.tpArea,
-                force = game.players[e.player_index].force,
+                force = ownerForce,
                 position = util.vector2Add(pos, {x = 0, y = -1.8}),
             },
 
@@ -154,7 +155,7 @@ function OnBuilt(e)
         if iris == true then
             childs.iris = surface.create_entity{
                 name = SGNAMES.iris,
-                force = game.players[e.player_index].force,
+                force = ownerForce,
                 position = util.vector2Add(pos, {x = 0, y = -2}),
             }
             childs.iris.minable_flag = false
@@ -524,6 +525,7 @@ function OnRemoved(e)
     elseif ent.name == skyNames.observatory then
         Sky.OnObservatoryRemoved(ent)
     elseif e.cause and e.cause.name == SGNAMES.iris then
+        Achievements.progress("kj_sg_ach_iris_kills", e.cause.force, 50)
         if settings.global["kj_stargate_realistic_death"].value == true then
             table.insert(storage.corpses, {tick = e.tick, name = ent.name})
         end

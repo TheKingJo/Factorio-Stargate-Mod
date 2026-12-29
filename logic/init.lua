@@ -61,6 +61,7 @@ function InitStorage()
     end
 
     Sky.initStorage()
+    Achievements.initStorage()
 end
 
 function OnLoad(e)
