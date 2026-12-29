@@ -391,9 +391,12 @@ dhd = {
 
     CloseGUIs = function(self)
         if not self.openedGUIs then return end
-        for _, gui in ipairs(self.openedGUIs) do
+        for i = #self.openedGUIs, 1, -1 do
+            local gui = self.openedGUIs[i]
             if gui.valid then
                 gui.destroy()
+            else
+                table.remove(self.openedGUIs, i)
             end
         end
     end,

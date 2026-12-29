@@ -247,7 +247,7 @@ function GUI.DHD(e, refresh)
 
     if not refresh then
         if gui then gui.destroy() end --always rebuild, old buttons may carry tags of another dhd
-        gui, refs = glib.add(player.gui.screen, sg_guis.dhd_frame_new())
+        gui, refs = glib.add(player.gui.screen, sg_guis.dhd_frame_new(dhd.id))
         table.insert(storage.openGUIs.DHD, gui)
         gui.force_auto_center()
     else

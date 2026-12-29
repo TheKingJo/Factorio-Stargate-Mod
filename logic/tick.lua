@@ -501,6 +501,7 @@ end
 --tracks:
 ---gate connection timeouts
 ---open dhd interfaces afk timeouts
+--handles dhd gate syncing gimmic tasks
 function OnNthTickTasks(e)
     local gates = storage.tasks.activeGates
     local dhds = storage.tasks.busyDhds
@@ -517,8 +518,27 @@ function OnNthTickTasks(e)
 
     for id, dhd in pairs(dhds) do
         if game.tick > dhd.tick then
-            dhd.dhd:Connect("deineMom")
-            storage.tasks.busyDhds[id] = nil
+            local foundDHD = false
+            if storage.openGUIs.DHD and #storage.openGUIs.DHD > 0 then
+                for i = #storage.openGUIs.DHD, 1, -1 do
+                    local gui = storage.openGUIs.DHD[i]
+                    if gui.valid then
+                        if gui.tags.id and gui.tags.id == id then
+                            dhd.tick = dhd.tick + 5 * 60
+                            foundDHD = true
+                            break
+                        end
+                    else
+                        table.remove(storage.openGUIs.DHD, i)
+                    end
+                end
+            end
+            if not foundDHD then
+                if #dhd.dhd.address > 0 then
+                    dhd.dhd:Connect("deineMom")
+                end
+                storage.tasks.busyDhds[id] = nil
+            end
         end
     end
 
@@ -576,21 +596,23 @@ end
 --15
 --tracks:
 ---refreshes GDO GUIs
+--handles invalid GUI cleanup
 function OnNthTickTasks2(e)
     Sky.checkDirtyAreas()
     Pocket.chartRemoteDrivers()
 
+    for _, guis in pairs(storage.openGUIs) do
+        for i = #guis, 1, -1 do
+            if not guis[i].valid then
+                table.remove(guis, i)
+            end
+        end
+    end
+
     if #storage.openGUIs.GDO == 0 then return end
     for i = #storage.openGUIs.GDO, 1, -1 do
         local root = storage.openGUIs.GDO[i]
-        if not root then goto continue end
-        if not root.valid then
-            table.remove(storage.openGUIs.GDO, i)
-            goto continue
-        end
-        if not root.visible then
-            goto continue
-        end
+        if not root.visible then goto continue end
 
         GUI.GDOTriggered({
             prototype_name = "kj_stargate_gdo",

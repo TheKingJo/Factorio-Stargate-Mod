@@ -68,9 +68,9 @@ local dhd_row_center =  {"MACRO", "QUAD",  "MACRO", "QUAD",  "MACRO"}
 local dhd_row_innerBot= {"MACRO", "MACRO", "QUAD",  "MACRO", "MACRO"}
 guis.dhd_grid_def, guis.dhd_grid_info = guis.dhd_frame_grid({dhd_row_outer, dhd_row_center, dhd_row_center, dhd_row_innerBot, dhd_row_outer})
 
-function guis.dhd_frame_new()
+function guis.dhd_frame_new(dhdID)
     return {
-        args = {type = "frame", name = "dhd", direction = "vertical"},
+        args = {type = "frame", name = "dhd", direction = "vertical", tags = {id = dhdID}},
         _closed = handlers.default_close,
         children = {{
             args = {type = "flow", name = "header"},
