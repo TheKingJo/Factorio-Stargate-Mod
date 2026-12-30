@@ -482,7 +482,7 @@ function OnNthTickSGates(e)
                     end
                 end
 
-                --either address is false or signals changed
+                --either address is false, signals changed, or energy too low
                 if not success or (gate.travelDirection == "sender" and receiver.get_signal({type = "virtual", name = "kj_sg_glyph_connect"}, 1) == -1) then
                     gate.childs.ringSound.power_switch_state = false
                     gate.entity.minable_flag = true
@@ -580,7 +580,7 @@ function OnNthTickLong(e)
     for _, planet in pairs(storage.stargate) do
         for _, gate in pairs(planet) do
             if gate.manual and gate.dhd and not gate.active then
-                if math.random(4) > 1 then return end --25% chance aka every 10 min on avg
+                if math.random(1, 4) > 1 then return end --25% chance aka every 10 min on avg
                 gate.dhd:Reset()
                 gate:Reset()
                 gate.dhd.operable = false

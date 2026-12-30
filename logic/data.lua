@@ -228,15 +228,15 @@ stargate = {
 
     SetEnergy = function(self, state)
         if state == "high" then
-           self.entity.electric_buffer_size = 50^9
-        elseif state == "Low" then
+           self.entity.electric_buffer_size = 5 * 10^9
+        elseif state == "low" then
             self.entity.electric_buffer_size = 10^8
         end
     end,
 
     CheckEnergy = function(self, state)
         if state == "high" then
-           --return self.entity.energy == 50^9 --TODO take this one
+           --return self.entity.energy == 5 * 10^9 --TODO take this one
            return self.entity.energy >= 0
         elseif state == "low" then
            return self.entity.energy >= 10^8
@@ -609,11 +609,12 @@ function Gate.deactivateGate(gate, override)
         gate.dhd:Reset()
     end
     gate.chevrons.animation_offset = 0
-    gate.childs.soundEnt.destroy()
+    if gate.childs.soundEnt then
+        gate.childs.soundEnt.destroy()
+    end
     if gate.animation then
         gate.animation.destroy()
     end
-    gate.active = false
     if not gate.manual then
         gate:SetEnergy("high")
     end
@@ -629,7 +630,7 @@ function Gate.deactivateGate(gate, override)
         gate.childs.wooshGlow.destroy()
     end
 
-    if override then
+    if override or not gate.active then
         gate.safeToTravel = false
         gate.destination = nil
     end
@@ -638,26 +639,29 @@ function Gate.deactivateGate(gate, override)
             gate.entity.minable_flag = true
         end
 
-        util.playSoundOnSurface(gate.entity.surface, gate.pos, "kj_stargate_close")
+        if gate.active then
+            util.playSoundOnSurface(gate.entity.surface, gate.pos, "kj_stargate_close")
 
-        gate.childs.eHShort = gate.entity.surface.create_entity {
-            name = "kj_stargate_eventHorizon_short",
-            position = util.vector2Add(gate.pos, {x = 0, y = (gate.manual and 0.5 or 0.45)}),
-        }
-        gate.childs.wooshBckw = gate.entity.surface.create_entity {
-            name = "kj_stargate_eventHorizon_woosh_backward",
-            position = util.vector2Add(gate.pos, {x = 0, y = (gate.manual and 0.5 or 0.45)}),
-        }
+            gate.childs.eHShort = gate.entity.surface.create_entity {
+                name = "kj_stargate_eventHorizon_short",
+                position = util.vector2Add(gate.pos, {x = 0, y = (gate.manual and 0.5 or 0.45)}),
+            }
+            gate.childs.wooshBckw = gate.entity.surface.create_entity {
+                name = "kj_stargate_eventHorizon_woosh_backward",
+                position = util.vector2Add(gate.pos, {x = 0, y = (gate.manual and 0.5 or 0.45)}),
+            }
 
-        --check for already existing turnoffs, so it doesn't get edged to eternity in case of an error
-        local tick = game.tick
-        if storage.tasks.delayedTurnOffs[gate.id] == nil then
-            tick = tick + 105
-        else
-            tick = math.min(tick + 105, storage.tasks.delayedTurnOffs[gate.id].tick)
+            --check for already existing turnoffs, so it doesn't get edged to eternity in case of an error
+            local tick = game.tick
+            if storage.tasks.delayedTurnOffs[gate.id] == nil then
+                tick = tick + 105
+            else
+                tick = math.min(tick + 105, storage.tasks.delayedTurnOffs[gate.id].tick)
+            end
+            storage.tasks.delayedTurnOffs[gate.id] = {tick = tick, gate = gate}
         end
-        storage.tasks.delayedTurnOffs[gate.id] = {tick = tick, gate = gate}
     end
+    gate.active = false
 end
 
 function Gate.activateGate(gate, pov)
