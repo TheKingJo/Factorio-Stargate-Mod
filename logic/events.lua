@@ -31,6 +31,7 @@ end
 function OnBuilt(e)
 	local ent = e.entity
     if not ent.valid then return end
+    if Pocket.blockRadar(e) then return end
     --game.print("Placed "..ent.name)
 
 	if ent.name == SGNAMES.placementSignaled or ent.name == SGNAMES.placementSignaledIris then --signaled stargate placed / iris
@@ -52,10 +53,11 @@ function OnBuilt(e)
             render_layer = "object",
             animation_speed = 0,
         }
+        local ownerForce = (e.player_index and game.players[e.player_index].force) or ent.force
         local childs = {
             tpArea = surface.create_entity{
                 name = SGNAMES.tpArea,
-                force = game.players[e.player_index].force,
+                force = ownerForce,
                 position = util.vector2Add(pos, {x = 0, y = -1.8}),
             },
 
@@ -153,7 +155,7 @@ function OnBuilt(e)
         if iris == true then
             childs.iris = surface.create_entity{
                 name = SGNAMES.iris,
-                force = game.players[e.player_index].force,
+                force = ownerForce,
                 position = util.vector2Add(pos, {x = 0, y = -2}),
             }
             childs.iris.minable_flag = false
@@ -473,6 +475,7 @@ function OnBuilt(e)
         end
 
         local content = {
+            operable = true,
             address = {},
             addressLetters = {},
             glyphs = glyphAnimation
@@ -522,6 +525,7 @@ function OnRemoved(e)
     elseif ent.name == skyNames.observatory then
         Sky.OnObservatoryRemoved(ent)
     elseif e.cause and e.cause.name == SGNAMES.iris then
+        Achievements.progress("kj_sg_ach_iris_kills", e.cause.force, 50)
         if settings.global["kj_stargate_realistic_death"].value == true then
             table.insert(storage.corpses, {tick = e.tick, name = ent.name})
         end
@@ -635,14 +639,24 @@ function OnDamaged(e)
     end
 end
 
+function OnPlayerGone(e)
+    Sky.OnPlayerGone(e)
+    Pocket.OnPlayerGone(e)
+end
+
 function OnPlayerDied(e)
     Sky.OnPlayerGone(e)
+    Pocket.OnPlayerDied(e)
     local player = game.players[e.player_index]
     local gui = player.gui.screen.gdo
     if gui then
         player.gui.screen.gdo.destroy()
         player.opened = nil
     end
+end
+
+function OnPlayerRespawned(e)
+    Pocket.OnPlayerRespawned(e)
 end
 
 function OnPlayerEnteredVehicle(e)
@@ -669,6 +683,7 @@ function OnPlayerChangedPos(e)
 end
 
 function OnPlayerChangedForce(e)
+    Pocket.OnPlayerChangedForce(e)
     local gui = game.players[e.player_index].gui.screen.addBk
     if gui then
         gui.destroy()
@@ -678,23 +693,26 @@ end
 function Chunk(e)
     if util.isSkySurface(e.surface) then
         Sky.OnChunkGenerated(e)
+    elseif util.isPocketSurface(e.surface) then
+        Pocket.OnChunkGenerated(e)
     else
-        local position = e.position
         local surface = e.surface
-        if surface.platform ~= nil then return end
+        if not surface.planet then return end
 
-        if position.x == 0 and position.y == 0 then
-            if not storage.autoGenGates[surface.name] then
-                storage.autoGenGates[surface.name] = true
-            else
-                return
+        if not storage.autoGenGates[surface.name] then
+            storage.autoGenGates[surface.name] = true
+
+            if surface.name ~= "nauvis" then
+                local chance = settings.global["kj_stargate_gate_spawn_chance"].value
+                if math.random(1, 100) > chance then
+                    return
+                end
             end
 
-            local pos
-            local i = 0
+            local pos, i = nil, 0
             repeat
                 i = i + 1
-                pos = {math.random(-100,100), math.random(-100,100)}
+                pos = {math.random(-90,90), math.random(-90,90)}
                 pos = surface.find_non_colliding_position("kj_stargate_auto_gen", pos, 5, 1, false)
             until pos ~= nil or i == 20
 
@@ -702,22 +720,29 @@ function Chunk(e)
                 pos = surface.find_non_colliding_position("kj_stargate_auto_gen", {0,0}, 1000, 1, false)
             end
 
-            if pos ~= nil then
-                local ent = surface.create_entity{
-                    name = "kj_stargate_auto_gen",
-                    position = pos,
-                    force = "neutral",
-                }
-                ent.graphics_variation = math.random(1,4)
-                ent = surface.create_entity{
-                    name = "kj_dhd_auto_gen",
-                    position = pos,
-                    force = "neutral",
-                }
-                ent.graphics_variation = math.random(1,4)
-                game.print("Placed stargate and dhd at [gps="..pos.x..","..pos.y..","..surface.name.."]. Needed "..i.." attempts.")
-            else
-                game.print("Couldn't place stargate and dhd on "..surface.name.."! Starting area too crowded.")
+
+            if pos == nil then
+                game.print({"autoGenGateFallback", surface.localised_name or (surface.planet and surface.planet.prototype.localised_name) or surface.name})
+                pos = {x = 0, y = 0}
+            end
+
+            local ent = surface.create_entity{
+                name = "kj_stargate_auto_gen",
+                position = pos,
+                force = "neutral",
+            }
+            ent.graphics_variation = math.random(1,4)
+            ent = surface.create_entity{
+                name = "kj_dhd_auto_gen",
+                position = pos,
+                force = "neutral",
+            }
+            ent.graphics_variation = math.random(1,4)
+            local chunkPos = {x = math.floor(pos.x / 32), y = math.floor(pos.y / 32)}
+            for _, force in pairs(game.forces) do
+                if force.is_chunk_visible(surface, chunkPos) then
+                    force.print({"autoGenGatePlaced", "[gps="..pos.x..","..pos.y..","..surface.name.."]", i})
+                end
             end
         end
     end
@@ -725,7 +750,7 @@ end
 
 function OnSurfaceCreated(e)
     local surface = game.surfaces[e.surface_index]
-    if util.isSkySurface(surface) or not surface.planet then return end
+    if util.isSkySurface(surface) or util.isPocketSurface(surface) or not surface.planet then return end
 
     for _, force in pairs(game.forces) do
         util.forceSurfaceSetup(force, surface.name)
@@ -735,6 +760,7 @@ end
 
 function OnPreSurfaceDeleted(e)
     Sky.OnPreSurfaceDeleted(e)
+    Pocket.OnPreSurfaceDeleted(e)
     local surface = game.surfaces[e.surface_index]
     if not surface or util.isSkySurface(surface) then return end
     local sName = surface.name
@@ -782,6 +808,7 @@ end
 
 function OnForceCreated(e)
     Sky.OnForceCreated(e)
+    Pocket.OnForceCreated(e)
     local force = e.force
 
     for planetName, _ in pairs(game.planets) do
@@ -796,7 +823,13 @@ end
 
 function OnPlayerChangedSurface(e)
     Sky.OnPlayerChangedSurface(e)
+    Pocket.OnPlayerChangedSurface(e)
     if not e.surface_index then return end
     local player = game.players[e.player_index]
     util.forceSurfaceSetup(player.force, player.surface.name)
+end
+
+function OnPlayerControllerChanged(e)
+    Sky.OnPlayerControllerChanged(e)
+    Pocket.OnPlayerControllerChanged(e)
 end

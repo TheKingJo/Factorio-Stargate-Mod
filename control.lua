@@ -8,6 +8,8 @@ require("logic.GUI")
 require("logic.tick")
 require("logic.init")
 require("logic.sky")
+require("logic.pocket")
+require("logic.achievements")
 starPositions = require("logic.starPositions")
 sg_guis = require("logic.guis")
 mod_gui = require("mod-gui")
@@ -17,6 +19,17 @@ if script.active_mods["kj_vehicles"] then
     kj_compat = require("__kj_vehicles__.utils")
 end
 --seed: 163867536
+
+commands.add_command("pdFix", nil, function()
+    storage.pocketDims = table.deepcopy(storage.pocketDimAddresses)
+end)
+
+commands.add_command("pdChance", nil, function(command)
+    local chance = tonumber(command.parameter)
+    if type(chance) == "number" then
+        pocketDimChance = chance
+    end
+end)
 
 commands.add_command("forcesPD", nil, function(command)
     for _, address in pairs(storage.pocketDimAddresses.addresses) do
@@ -102,6 +115,17 @@ commands.add_command("rotate", nil, function(command)
     game.print("Rings rotated to: "..rotation)
 end)
 
+commands.add_command("stargateAchievementProgress", nil, function(command)
+    local player = command.player_index and game.players[command.player_index]
+    if not player or not player.valid then return end
+
+    local exo = Achievements.getUniqueCount("kj_sg_ach_visit_exoplanets", player)
+    local iris = Achievements.getProgress("kj_sg_ach_iris_kills", player.force)
+
+    player.print({"", {"achievement-name.kj_sg_ach_visit_exoplanets"}, ": ", exo, " / 10"})
+    player.print({"", {"achievement-name.kj_sg_ach_iris_kills"}, ": ", iris, " / 50"})
+end)
+
 script.on_load(OnLoad)
 script.on_configuration_changed(OnConfigurationChanged)
 script.on_event(defines.events.on_runtime_mod_setting_changed, OnConfig)
@@ -119,15 +143,17 @@ script.on_event(defines.events.on_post_entity_died, OnCorpsed)
 script.on_event(defines.events.on_player_changed_surface, OnPlayerChangedSurface)
 script.on_event(defines.events.on_player_driving_changed_state, OnPlayerEnteredVehicle)
 script.on_event(defines.events.on_player_changed_position, OnPlayerChangedPos)
-script.on_event(defines.events.on_player_controller_changed, Sky.OnPlayerControllerChanged)
-script.on_event(defines.events.on_player_left_game, Sky.OnPlayerGone)
-script.on_event(defines.events.on_player_kicked, Sky.OnPlayerGone)
-script.on_event(defines.events.on_player_banned, Sky.OnPlayerGone)
+script.on_event(defines.events.on_player_controller_changed, OnPlayerControllerChanged)
+script.on_event(defines.events.on_player_left_game, OnPlayerGone)
+script.on_event(defines.events.on_player_kicked, OnPlayerGone)
+script.on_event(defines.events.on_player_banned, OnPlayerGone)
 script.on_event(defines.events.on_player_died, OnPlayerDied)
+script.on_event(defines.events.on_player_respawned, OnPlayerRespawned)
 script.on_event(defines.events.on_player_changed_force, OnPlayerChangedForce)
 script.on_event(defines.events.on_selected_entity_changed, Sky.OnSelectedEntityChanged)
 
 script.on_event(defines.events.on_tick, OnTick)
+script.on_nth_tick(2.5*60*60, OnNthTickLong)
 script.on_nth_tick(30*60, OnNthTickCleanup)
 script.on_nth_tick(60, OnNthTickTasks)
 script.on_nth_tick(15, OnNthTickTasks2)

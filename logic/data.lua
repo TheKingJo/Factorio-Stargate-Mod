@@ -7,6 +7,7 @@ stargate = {
         if otherGate.destination ~= nil then --other gate has connection
             if thisGate.dhd then
                 thisGate.dhd:ResetGlyphs()
+                thisGate:Reset()
                 GUI.RefreshDHDs(65536, thisGate.dhd)
             end
             util.playSoundOnSurface(thisGate.entity.surface, thisGate.pos, "kj_stargate_fail")
@@ -28,9 +29,13 @@ stargate = {
 
             if settings.global["kj_stargate_twoWayTravel"].value == true then
                 otherGate:SetSignalSenderStatus(true)
-                local address = util.stringToArray(storage.addresses[thisGate.entity.surface.name].string)
-                table.insert(address, "poo")
-                otherGate:RefreshRecentAddressesInSender(address)
+                local srcAddr = storage.addresses[thisGate.entity.surface.name]
+                local addrStr = srcAddr and srcAddr.string or (thisGate.pocketLocation and thisGate.pocketLocation.address and thisGate.pocketLocation.address.string)
+                if addrStr then
+                    local address = util.stringToArray(addrStr)
+                    table.insert(address, "poo")
+                    otherGate:RefreshRecentAddressesInSender(address)
+                end
             end
 
             if otherGate.dhd then
@@ -50,8 +55,8 @@ stargate = {
 
     Disconnect = function(self, override)
         local dest = self.destination
+        Gate.deactivateGate(self, override)
         if dest then
-            Gate.deactivateGate(self, override)
             Gate.deactivateGate(dest, override)
 
             dest:SetSignalSenderStatus()
@@ -147,7 +152,7 @@ stargate = {
             local section = ssControl.add_section()
             for j, char in ipairs(address) do
                 if char == "poo" then
-                    char = char.."_"..POO[self.entity.surface.name]
+                    char = char.."_"..util.getPooForEntity(self.entity)
                 end
                 section.set_slot(j, {
                     value = {
@@ -242,8 +247,18 @@ stargate = {
 
     ThrowAlert = function(self, forces)
         if self.manual or self.notifications == 0 or self.notifications == 1 and not forces then return end
-        local message = {"alert_gate_opened", {""}, {"space-location-name."..self.entity.surface.name}}
-        if forces then message = {"alert_gate_opened", {"alert_gate_opened_unsc"}, {"space-location-name."..self.entity.surface.name}} end
+        local surfaceName = self.entity.surface.name
+        local locName = {"space-location-name."..surfaceName}
+        if util.isPocketSurface(surfaceName) then
+            local location = self.pocketLocation or Pocket.getLocationAt(self.entity.surface, self.entity.position)
+            if location and location.address and location.address.name then
+                locName = location.address.name
+            else
+                locName = {"space-location-name."..util.getPocketHostWorld(surfaceName)}
+            end
+        end
+        local message = {"alert_gate_opened", {""}, locName}
+        if forces then message = {"alert_gate_opened", {"alert_gate_opened_unsc"}, locName} end
 
         self.childs.tpArea.force.add_custom_alert(
             self.entity,
@@ -287,7 +302,12 @@ dhd = {
 
     FetchAddress = function(self, otherGate)
         local sName = otherGate.entity.surface.name
-        self.address, self.addressLetters = util.lettersFromAddress(storage.addresses[sName].string, "poo_"..POO[sName], "poo_"..POO[self.entity.surface.name])
+        local addrStr = (storage.addresses[sName] and storage.addresses[sName].string)
+            or (otherGate.pocketLocation and otherGate.pocketLocation.address and otherGate.pocketLocation.address.string)
+        if not addrStr then return end
+        local otherPoo = util.getPooForEntity(otherGate.entity)
+        local selfPoo = util.getPooForEntity(self.entity)
+        self.address, self.addressLetters = util.lettersFromAddress(addrStr, "poo_"..otherPoo, "poo_"..selfPoo)
         --we display the address of the contrary gate
     end,
 
@@ -312,10 +332,11 @@ dhd = {
 	Connect = function(self, dhdSurface, player)
         --if string exists, then connect, otherwise empty table and make fail sound
         local selfAddress = self:GetAddress()
+        local selfPoo = util.getPooForEntity(self.entity)
         local result = false
         local surface
         for s, address in pairs(storage.addresses) do
-            if selfAddress == address.string.."poo_"..(POO[dhdSurface] or "") then
+            if selfAddress == address.string.."poo_"..selfPoo then
                 surface = s
                 result = true
             end
@@ -327,14 +348,13 @@ dhd = {
         if not storage.stargate[surface] then result = false end --no gates on that surface
         --i have decided to allow multiple gate connections between surf a and b because it is canon
 
-        --check for pocket dim gates
-        if not result then
+        --check for pocket dim gates (only if a valid 7-glyph address with matching POO was entered)
+        if not result and player and string.sub(selfAddress, 7) == "poo_"..selfPoo then
             local pocketDimGate = Address.findOrMakePocketDimension(string.sub(selfAddress, 1, 6), player.force.name)
-            if pocketDimGate then
-                game.print("Pocket Dim Gate found")
+            if pocketDimGate and pocketDimGate ~= self.stargate then
                 self.stargate:Connect(pocketDimGate, player)
+                goto continue
             end
-            goto continue
         end
 
         if result == true then
@@ -371,9 +391,12 @@ dhd = {
 
     CloseGUIs = function(self)
         if not self.openedGUIs then return end
-        for _, gui in ipairs(self.openedGUIs) do
+        for i = #self.openedGUIs, 1, -1 do
+            local gui = self.openedGUIs[i]
             if gui.valid then
                 gui.destroy()
+            else
+                table.remove(self.openedGUIs, i)
             end
         end
     end,
@@ -392,7 +415,7 @@ Gate = {}
 Address = {}
 
 function Address.addAddressToGlobal(planetName, address)
-    if not game.planets[planetName] then return end
+    if not game.planets[planetName] or util.isPocketSurface(planetName) then return end
     storage.addresses[planetName] = storage.addresses[planetName] or {string = address, table = util.stringToDict(address)}
 end
 
@@ -412,7 +435,7 @@ function Address.findOrMakePocketDimension(address, forceN)
     if addFound and pocketAddress then --pocket dim area with that address exist
         if pocketAddress.location and pocketAddress.location.gate then
             pocketAddress.forces[forceN] = true
-            return --pocketAddress.location.gate
+            return pocketAddress.location.gate
         else --only attempts have been made
             local found = false
 
@@ -425,36 +448,36 @@ function Address.findOrMakePocketDimension(address, forceN)
             if not found then --a new address order has been tried, roll dice and log
                 local chance = math.random(1000)
                 --game.print("Chance: "..chance)
-                if chance <= 15 then --1.4% chance of success
+                if chance <= pocketDimChance then --1.4% chance of success
                     pocketAddress.string = address
                     pocketAddress.attempts = #pocketAddress.attempts
-                    pocketAddress.location = {gate = true}
                     pocketAddress.forces[forceN] = true
-                    --TODO create pocket dim area
-                    game.print("A new pocket dimension has been created/found!")
-                    --return gate
+                    local gate = Pocket.createArea(pocketAddress)
+
+                    return gate
                 else
                     table.insert(pocketAddress.attempts, address) --just register a new attempt ("the attempt on my life, has left me scarred")
                 end
             end
         end
     else --pocket dim adds doesnt exist at all, initiate and roll dice for existing
-        local addresses = storage.pocketDimAddresses.addresses
+        local addresses = storage.pocketDims.addresses
         table.insert(addresses, {
             table = util.stringToDict(address),
             attempts = {address},
-            forces = {[forceN] = true}
+            forces = {[forceN] = true},
+            name = "PD-"..(#storage.pocketDims.addresses + 1)
         })
         local add = addresses[#addresses]
 
         local chance = math.random(1000)
         --game.print("Chance: "..chance)
-        if chance <= 15 then --1.4% chance of success
+        if chance <= pocketDimChance then --1.4% chance of success
             add.string = address
             add.attempts = #add.attempts
-            --TODO create pocket dim area
-            game.print("A new pocket dimension has been created/found!")
-            --return gate
+            local gate = Pocket.createArea(add)
+
+            return gate
         end
     end
 
@@ -464,7 +487,7 @@ end
 function Address.checkForPocketDimAddressInGlobal(address)
     local addressTable = util.stringToArray(address)
 
-    for _, pDAddress in pairs(storage.pocketDimAddresses.addresses) do
+    for _, pDAddress in pairs(storage.pocketDims.addresses) do
         if pDAddress.string and pDAddress.string == address then
             return true, pDAddress --gate actually existing because string is set
         end
@@ -565,15 +588,17 @@ function Address.syncPlanets()
 
     --generate addresses for all planets that don't have one yet
     for planetName, _ in pairs(game.planets) do
-        local isNew = storage.addresses[planetName] == nil
-        if isNew then
-            Address.addAddressToGlobal(planetName, Address.generateAddress(planetName))
-        end
-
-        for _, force in pairs(game.forces) do
-            util.forceSurfaceSetup(force, planetName)
+        if not util.isPocketSurface(planetName) then
+            local isNew = storage.addresses[planetName] == nil
             if isNew then
-                GUI.RefreshAllAddBks(force.name)
+                Address.addAddressToGlobal(planetName, Address.generateAddress(planetName))
+            end
+
+            for _, force in pairs(game.forces) do
+                util.forceSurfaceSetup(force, planetName)
+                if isNew then
+                    GUI.RefreshAllAddBks(force.name)
+                end
             end
         end
     end
@@ -609,7 +634,9 @@ function Gate.deactivateGate(gate, override)
         gate.destination = nil
     end
     if gate.entity and gate.entity.valid then
-        gate.entity.minable_flag = true
+        if not gate.unminable then
+            gate.entity.minable_flag = true
+        end
 
         util.playSoundOnSurface(gate.entity.surface, gate.pos, "kj_stargate_close")
 
@@ -640,12 +667,10 @@ function Gate.activateGate(gate, pov)
             storage.tasks.busyDhds[gate.dhd.id] = nil
         end
     end
-    if pov ~= nil then
-        if pov == true or settings.global["kj_stargate_twoWayTravel"].value == true then
-            gate.travelDirection = "sender"
-        else
-            gate.travelDirection = "receiver"
-        end
+    if pov or settings.global["kj_stargate_twoWayTravel"].value == true then
+        gate.travelDirection = "sender"
+    else
+        gate.travelDirection = "receiver"
     end
     gate.active = true
     gate.childs.soundEnt = gate.entity.surface.create_entity{
@@ -733,51 +758,92 @@ function Gate.findFreeTeleportArea(gate, name, pos)
     return teleportPosition
 end
 
-function Gate.gateTransit(gate, player, vehicle)
+function Gate.gateTransit(gate, player, vehicle, isRemote)
     local pos = util.vector2Add(gate.pos, {x = 0, y = entOffY.sg})
     local surface = gate.entity.surface
-    if not player then
+    if not player or (isRemote and vehicle) then
         util.playSoundOnSurface(vehicle.surface, vehicle.position, util.randomSound("kj_stargate_enter-", 3))
     else
         util.playSoundOnSurface(player.surface, player.position, util.randomSound("kj_stargate_enter-", 3))
     end
 
     if gate.childs.iris ~= nil and gate.childs.iris.power_switch_state == true then
-        if player ~= nil then player.character.die("neutral", gate.childs.iris) end
-        if vehicle ~= nil then vehicle.die("neutral", gate.childs.iris) end
+        if player ~= nil and not isRemote and player.character then player.character.die(gate.childs.iris.force, gate.childs.iris) end
+        if vehicle ~= nil then vehicle.die(gate.childs.iris.force, gate.childs.iris) end
 
         util.playSoundOnSurface(gate.entity.surface, gate.pos, util.randomSound("kj_stargate_iris_hit_", 3))
     else
-        if player ~= nil then
+        local fromSurface = (vehicle and vehicle.surface) or (player and player.physical_surface)
+
+        if player ~= nil and not isRemote then
             player.teleport(
                 Gate.findFreeTeleportArea(gate, player.character.name, pos),
                 surface
             )
             player.opened = nil
+            Achievements.unlock("kj_sg_ach_first_transit", player)
+            if util.isPocketSurface(surface) then
+                local location = gate.pocketLocation or Pocket.getLocationAt(surface, gate.pos)
+                local key = location and location.address and location.address.string
+                if key then
+                    Achievements.trackUnique("kj_sg_ach_visit_exoplanets", player, key, 10)
+                end
+            end
+            if fromSurface == surface and util.isPocketSurface(surface) then
+                Pocket.unchartUnusedAreas(player.force)
+            end
         end
 
         if vehicle ~= nil and vehicle.name ~= "kj_stargate_ring" then
             local speed = vehicle.speed
             local collBox = vehicle.prototype.collision_box
             local extraDistance = (math.abs(collBox.left_top.y) + math.abs(collBox.right_bottom.y)) / 2
+            local destPos = Gate.findFreeTeleportArea(gate, vehicle.name, util.vector2Add(pos, {x = 0, y = extraDistance + 0.25}))
 
-            vehicle.teleport(
-                Gate.findFreeTeleportArea(gate, vehicle.name, util.vector2Add(pos, {x = 0, y = extraDistance + 0.25})),
-                surface
-            )
+            if isRemote then
+                vehicle.set_driver(nil)
+            end
+
+            vehicle.teleport(destPos, surface)
             --flip car in certain value ranges
             vehicle.orientation = (vehicle.orientation < 0.25 or vehicle.orientation > 0.75) and 0.5 or 0
             vehicle.speed = speed
             if player ~= nil then
-                vehicle.set_driver(player)
-                player.riding_state = {acceleration = defines.riding.acceleration.nothing, direction = defines.riding.direction.straight}
+                if isRemote then
+                    --chart destination before switching remote view so the player has immediate vision
+                    if util.isPocketSurface(surface) then
+                        Pocket.chartAround(player.force, surface, destPos)
+                    else
+                        player.force.chart(surface, {
+                            {destPos.x - 48, destPos.y - 48},
+                            {destPos.x + 48, destPos.y + 48},
+                        })
+                    end
+
+                    local ok = pcall(player.set_controller, {
+                        type = defines.controllers.remote,
+                        surface = surface,
+                        position = destPos,
+                    })
+                    if ok then
+                        vehicle.set_driver(player)
+                        player.riding_state = {acceleration = defines.riding.acceleration.nothing, direction = defines.riding.direction.straight}
+                    end
+
+                    if util.isPocketSurface(fromSurface) then
+                        Pocket.unchartUnusedAreas(player.force)
+                    end
+                else
+                    vehicle.set_driver(player)
+                    player.riding_state = {acceleration = defines.riding.acceleration.nothing, direction = defines.riding.direction.straight}
+                end
             end
 
-            local duration = math.max(1, (1 / math.abs(speed)))
+            local duration = math.max(1, (1 / math.max(math.abs(speed), 0.01)))
             table.insert(storage.tasks.vehicles, {tick = game.tick + duration, vehicle = vehicle})
 
             storage.ignoredEntities[vehicle.unit_number] = game.tick + 10
-        else
+        elseif player ~= nil and not isRemote then
             local duration = math.max(5, (1 / player.character_running_speed) * 2.25)
             table.insert(storage.tasks.players, {tick = game.tick + duration, player = player})
         end
@@ -798,34 +864,39 @@ function Gate.gateTransit(gate, player, vehicle)
 end
 
 function Gate.gateTransitUnit(gate, unit)
+    if storage.illegalUnits and storage.illegalUnits[unit.name] then return end
     local pos = util.vector2Add(gate.pos, {x = 0, y = entOffY.sg})
     local surface = gate.entity.surface
     util.playSoundOnSurface(unit.surface, unit.position, util.randomSound("kj_stargate_enter-", 3))
 
     if gate.childs.iris ~= nil and gate.childs.iris.power_switch_state == true then
-        unit.die("neutral", gate.childs.iris)
+        unit.die(gate.childs.iris.force, gate.childs.iris)
 
         util.playSoundOnSurface(gate.entity.surface, gate.pos, util.randomSound("kj_stargate_iris_hit_", 3))
     else
-        --if unit.name no in a list of forbidden units then
-            local speed = unit.speed
-            local collBox = unit.prototype.collision_box
-            local extraDistance = (math.abs(collBox.left_top.y) + math.abs(collBox.right_bottom.y)) / 2
-            local position = Gate.findFreeTeleportArea(gate, unit.name, util.vector2Add(pos, {x = 0, y = extraDistance + 0.25}))
+        local speed = unit.speed
+        local collBox = unit.prototype.collision_box
+        local extraDistance = (math.abs(collBox.left_top.y) + math.abs(collBox.right_bottom.y)) / 2
+        local position = Gate.findFreeTeleportArea(gate, unit.name, util.vector2Add(pos, {x = 0, y = extraDistance + 0.25}))
 
-            local newUnit = unit.clone({
-                position = position,
-                surface = surface,
-                force = unit.force,
-            })
-            --flip unit in certain value ranges
-            newUnit.orientation = (unit.orientation < 0.25 or unit.orientation > 0.75) and 0.5 or 0
+        local newUnit = surface.create_entity({
+            name = unit.name,
+            position = position,
+            direction = defines.direction.south,
+            force = unit.force,
+            quality = unit.quality,
+        })
+        if newUnit and newUnit.valid then
+            newUnit.orientation = 0.5
             newUnit.speed = speed
             newUnit.health = unit.health
 
+            local exitTarget = util.vector2Add(position, {0, 6})
+            exitTarget = surface.find_non_colliding_position(unit.name, exitTarget, 4, 0.5) or exitTarget
             newUnit.commandable.set_command({
                 type = defines.command.go_to_location,
-                destination = util.vector2Add(position, {0, 4}),
+                destination = exitTarget,
+                radius = 1,
                 distraction = defines.distraction.none,
             })
 
@@ -833,15 +904,15 @@ function Gate.gateTransitUnit(gate, unit)
             storage.ignoredEntities[newUnit.unit_number] = game.tick + 10
 
             unit.destroy()
+        end
 
-            table.insert(storage.tasks.delayedSounds, {
-                tick = game.tick + 5,
-                surface = surface,
-                position = gate.pos,
-                sound = util.randomSound("kj_stargate_enter-", 3)
+        table.insert(storage.tasks.delayedSounds, {
+            tick = game.tick + 5,
+            surface = surface,
+            position = gate.pos,
+            sound = util.randomSound("kj_stargate_enter-", 3)
 
-            })
-        --end
+        })
     end
 
     local activeGate = storage.tasks.activeGates[gate.id]
@@ -851,6 +922,7 @@ function Gate.gateTransitUnit(gate, unit)
 end
 
 function Gate.OnGateEstablished(gate, surface, player)
+    if util.isPocketSurface(surface) or not storage.addresses[surface] then return end
     local force
 
     if not player then

@@ -10,7 +10,7 @@ function OnTick(e)
     local eventHorizons = storage.tasks.eventHorizons
     local delayedTurnOffs = storage.tasks.delayedTurnOffs
 
-    if players ~= nil and #players > 0 then
+    if players and #players > 0 then
         for i = #players, 1, -1 do
             local player = players[i]
             if game.tick < player.tick then
@@ -23,15 +23,16 @@ function OnTick(e)
             end
         end
     end
-    if vehicles ~= nil and #vehicles > 0 then
+    if vehicles and #vehicles > 0 then
         for i = #vehicles, 1, -1 do
             local vehicle = vehicles[i]
             if vehicle.vehicle.valid then
-                if game.tick > vehicle.tick then
+                if game.tick < vehicle.tick then
                     local driver = vehicle.vehicle.get_driver()
                     if driver then
                         driver.riding_state = {acceleration = defines.riding.acceleration.nothing, direction = defines.riding.direction.straight}
                     end
+                else
                     table.remove(storage.tasks.vehicles, i)
                 end
             else
@@ -40,7 +41,7 @@ function OnTick(e)
         end
     end
 
-    if sounds ~= nil then
+    if sounds then
         for i = #sounds, 1, -1 do
             local sound = sounds[i]
             if game.tick > sound.tick then
@@ -49,7 +50,7 @@ function OnTick(e)
             end
         end
     end
-    if eventHorizons ~= nil then
+    if next(eventHorizons) then
         for id, eH in pairs(eventHorizons) do
             if game.tick > eH.tick then
                 local effectPos1 = util.vector2Add(eH.gate.pos, {x = 0, y = entOffY.eff1})
@@ -82,7 +83,7 @@ function OnTick(e)
             end
         end
     end
-    if delayedTurnOffs ~= nil then
+    if next(delayedTurnOffs) then
         for id, dTO in pairs(delayedTurnOffs) do
             if game.tick > dTO.tick then
                 dTO.gate.safeToTravel = false
@@ -101,14 +102,17 @@ function OnNthTickPlayer(e)
     if not storage.stargate then return end
     for _, player in pairs(game.players) do
         if not storage.stargate[player.surface.name] then goto continuePlayer end
+        local isRemote = player.controller_type == defines.controllers.remote
+        local vehicle = isRemote and player.vehicle or player.physical_vehicle
+        if isRemote and not vehicle then goto continuePlayer end
+        local checkPos = isRemote and player.position or player.physical_position
 
         for gID, gate in pairs(storage.stargate[player.surface.name]) do
             if gate.safeToTravel == true and gate.destination then
                 if gate.valid == true and gate.entity and gate.entity.valid then
                     if not gate.childs.iris or (gate.childs.iris and not gate.childs.iris.power_switch_state) then
-                        local vehicle = player.physical_vehicle
                         if (vehicle and vehicle.prototype.type == "spider-vehicle") then goto continueGate end
-                        if util.getDistance(player.physical_position, gate.childs.tpArea.position) > 13 then goto continueGate end
+                        if util.getDistance(checkPos, gate.childs.tpArea.position) > 13 then goto continueGate end
 
                         if vehicle == nil then --player not in vehicle
                             if player.character and util.boundingBoxesCollision(player.character.bounding_box, gate.childs.tpArea.bounding_box) then
@@ -119,17 +123,19 @@ function OnNthTickPlayer(e)
                                     player.character.die("neutral", player.character)
                                 end
                             end
-                        else --player in vehicle
+                        else --player in vehicle (physically or remote driving)
                             if storage.illegalCars[vehicle.name] then goto continueGate end
                             local iE = storage.ignoredEntities and storage.ignoredEntities[vehicle.unit_number]
                             if not iE or (iE and iE < game.tick) then
                                 if util.rotatedBoxInsideBoundingBox(vehicle.bounding_box, vehicle.orientation, gate.childs.tpArea.bounding_box) == true then
 
                                     if gate.travelDirection == "sender" then
-                                        Gate.gateTransit(gate.destination, player, vehicle)
+                                        Gate.gateTransit(gate.destination, player, vehicle, isRemote)
                                     else
-                                        player.character.die("neutral", player.character)
-                                        vehicle.die("neutral", player.character)
+                                        if not isRemote and player.character then
+                                            player.character.die("neutral", player.character)
+                                        end
+                                        vehicle.die("neutral", player.character or vehicle)
                                     end
                                     iE = nil
                                 end
@@ -170,6 +176,7 @@ function OnNthTickPlayer(e)
                         ::continue::
                     end
                     for _, unit in pairs(units) do
+                        if storage.illegalUnits and storage.illegalUnits[unit.name] then goto continueUnit end
                         local iE = storage.ignoredEntities and storage.ignoredEntities[unit.unit_number]
                         if not iE or (iE and iE < game.tick) then
                             if util.rotatedBoxInsideBoundingBox(unit.bounding_box, unit.orientation, gate.childs.tpArea.bounding_box) == true then
@@ -182,6 +189,7 @@ function OnNthTickPlayer(e)
                                 iE = nil
                             end
                         end
+                        ::continueUnit::
                     end
                 end
             end
@@ -248,11 +256,10 @@ function OnNthTickSGateDialing(e)
             if task.gate:CheckEnergy("high") then
                 --game.print("Address dialing: "..task.gate:GetDestAddress().." "..util.getSignalFromChar(task.gate:GetDestAddress().."_"..POO[task.gate.entity.surface.name], true))
 
-                if task.pooID == POO[task.gate.entity.surface.name] then --is poo glyph correct one (momentarily obsolete though)
+                if task.pooID == util.getPooForEntity(task.gate.entity) then --is poo glyph correct one (momentarily obsolete though)
                     for surf, address in pairs(storage.addresses) do --check all normal planet addresses
                         if surf ~= task.gate.entity.surface.name then --is not on same surface
                             if address.string.."poo" == task.gate:GetDestAddress() then
-                                game.print("Address found: "..surf)
                                 if task.gate:Connect(Gate.findRandomGateOnSurface(surf)) then
                                     success = true
                                 end
@@ -263,8 +270,7 @@ function OnNthTickSGateDialing(e)
                     --check pocket dimension addresses
                     if not success then
                         local pocketDimGate = Address.findOrMakePocketDimension(string.sub(task.gate:GetDestAddress(), 1, 6), task.gate.childs.tpArea.force.name)
-                        if pocketDimGate then
-                            game.print("Pocket Dim Gate found")
+                        if pocketDimGate and pocketDimGate ~= task.gate then
                             if task.gate:Connect(pocketDimGate) then
                                 success = true
                             end
@@ -289,6 +295,7 @@ function OnNthTickSGateDialing(e)
             if success == true then
                 task.gate:SetSignalSenderStatus(true)
                 task.gate:SetEnergy("low")
+                Achievements.unlock("kj_sg_ach_first_sgate_connection", task.gate.childs.tpArea.force)
             else
                 task.gate:SetSignalSenderStatus(false)
                 task.gate.entity.minable_flag = true
@@ -320,13 +327,12 @@ function OnNthTickSGates(e)
 
             if not gate.active and storage.tasks.signaledGates[gate.id] == nil then --gate is inactive and also not dialing
                 local signals = receiver.get_signals(1)
-                if not gate.safeToTravel and signals ~= nil and game.tick > (gate.senderLastTick or 0) and gate:CheckEnergy("low") then
+                if not gate.safeToTravel and signals and game.tick > (gate.senderLastTick or 0) and gate:CheckEnergy("low") then
                     if receiver.get_signals_changed(1, game.tick - 10) == true then
                         local address, pooGlyphID = "", ""
                         local addressLetters = {}
                         local letterIndex, disConnect = 1, 0
                         local successful = false
-                        local surfaceName = gate.entity.surface.name
 
                         table.sort(signals, function(a, b) --sort ascending
                             return a.count < b.count
@@ -349,15 +355,17 @@ function OnNthTickSGates(e)
                             gate.notifications = 0
                         end
 
+                        local surfacePoo = util.getPooForEntity(gate.entity)
+
                         for _, signal in ipairs(signals) do
                             local glyph = signal.signal.name:match("^kj_sg_glyph_(.+)$")
 
-                            if charLookup[glyph] ~= nil then --signal is a glyph
+                            if charLookup[glyph] then --signal is a glyph
                                 if letterIndex == signal.count then --glyph has correct count
                                     if string.sub(glyph, 1, 4) == "poo_" then
-                                        if glyph == "poo_"..POO[surfaceName] then
-                                            if letterIndex == 7 and tonumber(glyph:match("_(%d+)$")) == POO[surfaceName] then --is poo glyph same as surface
-                                                pooGlyphID = POO[surfaceName]
+                                        if glyph == "poo_"..surfacePoo then
+                                            if letterIndex == 7 and tonumber(glyph:match("_(%d+)$")) == surfacePoo then --is poo glyph same as surface
+                                                pooGlyphID = surfacePoo
                                                 table.insert(addressLetters, "poo")
                                                 successful = true
                                             end
@@ -429,7 +437,7 @@ function OnNthTickSGates(e)
                 local success = true
 
                 if not gate.active then --gate is dialing
-                    if storage.tasks.signaledGates[gate.id] ~= nil then
+                    if storage.tasks.signaledGates[gate.id] then
                         if receiver.get_signals_changed(1, game.tick - 10) == true then
                             local pooLookup = {[7] = "_"..storage.tasks.signaledGates[gate.id].pooID}
                             for letter, index in pairs(gate.destAddressLetters) do
@@ -493,26 +501,93 @@ end
 --tracks:
 ---gate connection timeouts
 ---open dhd interfaces afk timeouts
+--handles dhd gate syncing gimmic tasks
 function OnNthTickTasks(e)
     local gates = storage.tasks.activeGates
     local dhds = storage.tasks.busyDhds
+    local gateSyncs = storage.tasks.syncDHDGates
 
     if not storage.infCon then
-        if gates ~= nil then
-            for id, gate in pairs(gates) do
-                if game.tick > gate.tick then
-                    gate.stargate:Disconnect()
-                    storage.tasks.activeGates[id] = nil
-                end
+        for id, gate in pairs(gates) do
+            if game.tick > gate.tick then
+                gate.stargate:Disconnect()
+                storage.tasks.activeGates[id] = nil
             end
         end
     end
 
-    if dhds ~= nil then
-        for id, dhd in pairs(dhds) do
-            if game.tick > dhd.tick then
-                dhd.dhd:Connect("deineMom")
+    for id, dhd in pairs(dhds) do
+        if game.tick > dhd.tick then
+            local foundDHD = false
+            if storage.openGUIs.DHD and #storage.openGUIs.DHD > 0 then
+                for i = #storage.openGUIs.DHD, 1, -1 do
+                    local gui = storage.openGUIs.DHD[i]
+                    if gui.valid then
+                        if gui.tags.id and gui.tags.id == id then
+                            dhd.tick = dhd.tick + 5 * 60
+                            foundDHD = true
+                            break
+                        end
+                    else
+                        table.remove(storage.openGUIs.DHD, i)
+                    end
+                end
+            end
+            if not foundDHD then
+                if #dhd.dhd.address > 0 then
+                    dhd.dhd:Connect("deineMom")
+                end
                 storage.tasks.busyDhds[id] = nil
+            end
+        end
+    end
+
+    if gateSyncs then
+        for i = #gateSyncs, 1, -1 do
+            local sync = gateSyncs[i]
+            local gate = sync.gate
+            local dhd = gate.dhd
+
+            if #sync.address == 0 then
+                gate.dhd.operable = true
+                gateSyncs[i] = nil
+                gate.dhd:Reset()
+                gate:Reset()
+                goto continue
+
+            elseif #sync.address > 1 then
+                local letter = sync.address[1]
+
+                util.playSoundOnSurface(gate.entity.surface, gate.pos, util.randomSound("kj_stargate_dhd", 7))
+                dhd.glyphs[(#dhd.address or 0) + 1].animation_offset = charLookup[letter]
+                gate.chevrons.animation_offset = gate.chevrons.animation_offset + 1
+            elseif #sync.address == 1 then
+                util.playSoundOnSurface(gate.entity.surface, gate.pos, "kj_stargate_dhdc")
+                Gate.activateGate(gate, true)
+                gate.active = false
+                storage.tasks.activeGates[gate.id] = {tick = game.tick + 180, maxTick = game.tick + 180, stargate = gate}
+            end
+
+            table.remove(sync.address, 1)
+            ::continue::
+        end
+    end
+end
+
+--2,5 min
+--lets manual stargates dial sync themselfs (just a gimmic)
+function OnNthTickLong(e)
+    for _, planet in pairs(storage.stargate) do
+        for _, gate in pairs(planet) do
+            if gate.manual and gate.dhd and not gate.active then
+                if math.random(4) > 1 then return end --25% chance aka every 10 min on avg
+                gate.dhd:Reset()
+                gate:Reset()
+                gate.dhd.operable = false
+                table.insert(storage.tasks.syncDHDGates, {
+                    gate = gate,
+                    address = util.stringToArray("KINGJO", "poo_"..util.getPooForEntity(gate.dhd.entity))
+                })
             end
         end
     end
@@ -521,20 +596,23 @@ end
 --15
 --tracks:
 ---refreshes GDO GUIs
+--handles invalid GUI cleanup
 function OnNthTickTasks2(e)
     Sky.checkDirtyAreas()
+    Pocket.chartRemoteDrivers()
+
+    for _, guis in pairs(storage.openGUIs) do
+        for i = #guis, 1, -1 do
+            if not guis[i].valid then
+                table.remove(guis, i)
+            end
+        end
+    end
 
     if #storage.openGUIs.GDO == 0 then return end
     for i = #storage.openGUIs.GDO, 1, -1 do
         local root = storage.openGUIs.GDO[i]
-        if not root then goto continue end
-        if not root.valid then
-            table.remove(storage.openGUIs.GDO, i)
-            goto continue
-        end
-        if not root.visible then
-            goto continue
-        end
+        if not root.visible then goto continue end
 
         GUI.GDOTriggered({
             prototype_name = "kj_stargate_gdo",

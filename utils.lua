@@ -32,11 +32,13 @@ function functions.shuffleArray(array, seed)
     return result
 end
 
-function functions.stringToArray(str)
+function functions.stringToArray(str, addon)
     local t = {}
     for i = 1, #str do
         t[i] = str:sub(i, i)
     end
+
+    if addon then table.insert(t, addon) end
 
     return t
 end
@@ -501,7 +503,7 @@ function functions.randomSound(name, number)
 end
 
 function functions.forceSurfaceSetup(force, sName, state, letter)
-    if functions.isSkySurface(sName) then return end
+    if functions.isSkySurface(sName) or functions.isPocketSurface(sName) then return end
     if not prototypes.space_location[sName] then return end
     storage.addressBook[force.name] = storage.addressBook[force.name] or {}
     storage.addressBook[force.name][sName] = storage.addressBook[force.name][sName] or {status = 0}
@@ -527,9 +529,34 @@ end
 function functions.isSkySurface(surface)
     if surface.name then
         return surface.name == skyNames.surface
-    else
-        return surface == skyNames.surface
     end
+    return surface == skyNames.surface
+end
+
+function functions.isPocketSurface(surface)
+    if not surface then return false end
+    if surface.name then
+        return pocketNames.hostBySurface[surface.name] ~= nil
+    end
+    return pocketNames.hostBySurface[surface] ~= nil
+end
+
+function functions.getPocketHostWorld(surface)
+    if not surface then return nil end
+    if surface.name then
+        return pocketNames.hostBySurface[surface.name]
+    end
+    return pocketNames.hostBySurface[surface]
+end
+
+function functions.getPooForEntity(entity)
+    if not entity or not entity.valid then return 1 end --TODO is check neccessary?
+    local sName = entity.surface.name
+    local host = functions.getPocketHostWorld(sName)
+    if host then
+        return POO[host] or 1
+    end
+    return POO[sName] or 1
 end
 
 function functions.rndFloat(min, max)
@@ -576,7 +603,7 @@ function functions.poissonDiskSampling(area, min_distance, border_distance, atte
         --Check neighbors
         for ix = math.max(0, gx - 2), math.min(grid_width, gx + 2) do
             for iy = math.max(0, gy - 2), math.min(grid_height, gy + 2) do
-                local other = grid[ix .. ":" .. iy]
+                local other = grid[ix..":"..iy]
 
                 if other then
                     local dx = point.x - other.x
@@ -595,7 +622,7 @@ function functions.poissonDiskSampling(area, min_distance, border_distance, atte
     local function add_point(point)
         local gx, gy = grid_index(point.x, point.y)
 
-        grid[gx .. ":" .. gy] = point
+        grid[gx..":"..gy] = point
 
         points[#points + 1] = point
         active[#active + 1] = point

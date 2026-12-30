@@ -38,6 +38,24 @@ skyNames = {
     radar = "kj_sg_sky_radar",
     observatory = "kj_observatory",
 }
+POCKET_HOST_WORLDS = {
+    "nauvis",
+    "vulcanus",
+    "fulgora",
+    "gleba",
+    "aquilo",
+}
+pocketNames = {
+    prefix = "kj_sg_pocket_",
+    byHost = {},
+    hostBySurface = {},
+}
+for _, host in ipairs(POCKET_HOST_WORLDS) do
+    local name = pocketNames.prefix..host
+    pocketNames.byHost[host] = name
+    pocketNames.hostBySurface[name] = host
+end
+pocketDimChance = 15
 QUALITIES = {}
 if prototypes and prototypes.quality and prototypes.quality["normal"] then
     local q = prototypes.quality["normal"]

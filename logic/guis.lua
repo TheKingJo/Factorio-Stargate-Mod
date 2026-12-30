@@ -68,9 +68,9 @@ local dhd_row_center =  {"MACRO", "QUAD",  "MACRO", "QUAD",  "MACRO"}
 local dhd_row_innerBot= {"MACRO", "MACRO", "QUAD",  "MACRO", "MACRO"}
 guis.dhd_grid_def, guis.dhd_grid_info = guis.dhd_frame_grid({dhd_row_outer, dhd_row_center, dhd_row_center, dhd_row_innerBot, dhd_row_outer})
 
-function guis.dhd_frame_new()
+function guis.dhd_frame_new(dhdID)
     return {
-        args = {type = "frame", name = "dhd", direction = "vertical"},
+        args = {type = "frame", name = "dhd", direction = "vertical", tags = {id = dhdID}},
         _closed = handlers.default_close,
         children = {{
             args = {type = "flow", name = "header"},
@@ -167,7 +167,7 @@ function guis.gdo_frame()
     }
 end
 
-function guis.gdo_gate(gateSurface, gateID, iris) --gdo_gate
+function guis.gdo_gate(gateLabel, gateID, iris) --gdo_gate
     local state = "on"
     if iris and iris.power_switch_state == true then
         state = "iris"
@@ -185,7 +185,7 @@ function guis.gdo_gate(gateSurface, gateID, iris) --gdo_gate
                         style_mods = {vertical_align = "center", right_padding = 10},
                     }, {
                         args = {type = "label", style = "frame_title",
-                        caption = {"", {"gdoGui1"}, {"space-location-name."..gateSurface}, }},
+                        caption = {"", {"gdoGui1"}, gateLabel}},
                         style_mods = {vertical_align = "center"},
                     }, {
                         args = {type = "textfield", name = "code", style = "stretchable_textfield"},
@@ -278,7 +278,7 @@ function guis.addBk_frame() --addBk
                     args = {type = "empty-widget", style = "draggable_space_header", ignored_by_interaction = true},
                     style_mods = {horizontally_stretchable = true, height = 24},
                 }, {
-                    args = {type = "sprite-button", name = "pin", style = "frame_action_button", sprite = "glib-pin", auto_toggle = true},
+                    args = {type = "sprite-button", name = "pin", style = "frame_action_button", sprite = "utility/track_button_white", auto_toggle = true},
                     _click = handlers.pin,
                 }, {
                     args = {type = "sprite-button", style = "close_button", sprite = "utility/close"},
@@ -441,7 +441,7 @@ function guis.addBk_addressExtra(address)
                 args = {type = "flow", direction = "horizontal"},
                 style_mods = {horizontally_stretchable = true, vertical_align = "center"},
                 children = {{
-                        args = {type = "sprite", style = "image", sprite = "space-location/"..(address.hostWorld or "nauvis")},
+                        args = {type = "sprite", style = "image", sprite = "space-location/"..(address.hostWorld or "solar-system-edge")},
                         style_mods = {vertical_align = "center", right_padding = 10},
                     }, {
                         args = {type = "label", style = "frame_title",

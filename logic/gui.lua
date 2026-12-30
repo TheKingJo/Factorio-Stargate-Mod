@@ -3,7 +3,7 @@ GUI = {}
 function GUI.AddressBookTriggered(e, refresh)
     local player = game.players[e.player_index]
     local gates = storage.addressBook[player.force.name]
-    local pocketDimAdds = storage.pocketDimAddresses.addresses
+    local pocketDimAdds = storage.pocketDims.addresses
     local gui, refs = player.gui.screen.addBk, nil
 
     if not gui then
@@ -139,7 +139,17 @@ function GUI.GDOTriggered(e, refresh)
             })
         else
             for id, gate in pairs(gates) do
-                glib.add(refs.gates, sg_guis.gdo_gate(gate.entity.surface.name, id, gate.childs.iris))
+                local sName = gate.entity.surface.name
+                local label = {"space-location-name."..sName}
+                if util.isPocketSurface(sName) then
+                    local location = gate.pocketLocation or Pocket.getLocationAt(gate.entity.surface, gate.entity.position)
+                    if location and location.address and location.address.name then
+                        label = location.address.name
+                    else
+                        label = {"space-location-name."..util.getPocketHostWorld(sName)}
+                    end
+                end
+                glib.add(refs.gates, sg_guis.gdo_gate(label, id, gate.childs.iris))
             end
         end
     end
@@ -213,7 +223,7 @@ function GUI.RefreshDHDs(player_index, dhd, status)
         end
         if not root.visible then goto continue end
 
-        if root.player_index ~= player_index then
+        if root.tags.id == dhd.id and root.player_index ~= player_index then
             GUI.DHD({
                 entity = dhd.entity,
                 player_index = root.player_index,
@@ -228,7 +238,7 @@ end
 function GUI.DHD(e, refresh)
     local player = game.players[e.player_index]
     local dhd, _ = e.dhd or util.findInGlobal("dhd", e.entity), nil
-    if dhd == nil or dhd.stargate == nil then
+    if dhd == nil or dhd.stargate == nil or not dhd.operable then
         player.opened = nil
         return
     end
@@ -237,7 +247,7 @@ function GUI.DHD(e, refresh)
 
     if not refresh then
         if gui then gui.destroy() end --always rebuild, old buttons may carry tags of another dhd
-        gui, refs = glib.add(player.gui.screen, sg_guis.dhd_frame_new())
+        gui, refs = glib.add(player.gui.screen, sg_guis.dhd_frame_new(dhd.id))
         table.insert(storage.openGUIs.DHD, gui)
         gui.force_auto_center()
     else
@@ -257,7 +267,7 @@ function GUI.DHD(e, refresh)
         for _, char in ipairs(chevronChars) do
             table.insert(keys, char)
         end
-        table.insert(keys, 11, "poo_"..POO[surface])
+        table.insert(keys, 11, "poo_"..util.getPooForEntity(e.entity))
 
         --cells that stay empty
         local cell = 0
