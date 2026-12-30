@@ -697,7 +697,7 @@ function Chunk(e)
         Pocket.OnChunkGenerated(e)
     else
         local surface = e.surface
-        if surface.platform ~= nil then return end
+        if not surface.planet then return end
 
         if not storage.autoGenGates[surface.name] then
             storage.autoGenGates[surface.name] = true

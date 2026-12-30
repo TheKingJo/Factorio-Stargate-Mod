@@ -994,6 +994,7 @@ data:extend({
         subgroup = "explosions",
         delay = 37 + 0.773*60,
         sound = {
+            audible_distance_modifier = 2,
             variations = sound_variations(modname.."/sounds/chevron_shut", 3, 1),
         },
         animations = util.empty_animation(1),
