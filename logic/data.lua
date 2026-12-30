@@ -879,10 +879,12 @@ function Gate.gateTransitUnit(gate, unit)
         local extraDistance = (math.abs(collBox.left_top.y) + math.abs(collBox.right_bottom.y)) / 2
         local position = Gate.findFreeTeleportArea(gate, unit.name, util.vector2Add(pos, {x = 0, y = extraDistance + 0.25}))
 
-        local newUnit = unit.clone({
+        local newUnit = surface.create_entity({
+            name = unit.name,
             position = position,
-            surface = surface,
+            direction = defines.direction.south,
             force = unit.force,
+            quality = unit.quality,
         })
         if newUnit and newUnit.valid then
             newUnit.orientation = 0.5
