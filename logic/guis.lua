@@ -596,7 +596,7 @@ function handlers.dhd_letter_click(event)
         if not element.toggled then --clicked letter button
             if #dhd.address < 7 then
                 element.toggled = not element.toggled
-                util.playSoundOnSurface(dhd.entity.surface, gate.pos, util.randomSound("kj_stargate_dhd", 7))
+                util.playSoundOnSurface(dhd.entity.surface, gate.pos, "kj_stargate_dhd")
                 dhd.glyphs[(#dhd.address or 0) + 1].animation_offset = charLookup[char]
                 dhd.addressLetters[char] = true
                 table.insert(dhd.address, char)
@@ -610,7 +610,7 @@ function handlers.dhd_letter_click(event)
             end
             dhd.glyphs[index].destroy() --prüfen ob existiert, und wenn nicht GUI schließen
             element.toggled = not element.toggled
-            util.playSoundOnSurface(gate.entity.surface, gate.pos, util.randomSound("kj_stargate_dhd", 7))
+            util.playSoundOnSurface(gate.entity.surface, gate.pos, "kj_stargate_dhd")
             dhd.addressLetters[char] = nil
             table.remove(dhd.glyphs, index)
             table.insert(dhd.glyphs, rendering.draw_animation{

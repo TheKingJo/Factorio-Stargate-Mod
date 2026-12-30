@@ -611,7 +611,7 @@ function OnDamaged(e)
                 else
                     local obj, _ = util.findInGlobal(entityName[entity.name], entity)
                     if entityName[entity.name] == "stargate" then
-                        obj:Disconnect(true)
+                        obj:Disconnect(true, true)
                     end
 
                     if type == "explosion" then --spawn a burried variant below
@@ -769,7 +769,7 @@ function OnPreSurfaceDeleted(e)
         for id, gate in pairs(storage.stargate[sName]) do
             if gate.destination then
                 local destId = gate.destination.id
-                gate:Disconnect(true)
+                gate:Disconnect(true, true)
                 storage.tasks.activeGates[destId] = nil
             end
 

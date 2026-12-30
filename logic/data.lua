@@ -53,11 +53,11 @@ stargate = {
         return true
 	end,
 
-    Disconnect = function(self, override)
+    Disconnect = function(self, override, dying)
         local dest = self.destination
-        Gate.deactivateGate(self, override)
+        Gate.deactivateGate(self, override, dying)
         if dest then
-            Gate.deactivateGate(dest, override)
+            Gate.deactivateGate(dest, override, dying)
 
             dest:SetSignalSenderStatus()
 
@@ -542,7 +542,7 @@ function Address.syncPlanets()
                 for id, gate in pairs(storage.stargate[planetName]) do
                     if gate.destination then
                         local destId = gate.destination.id
-                        gate:Disconnect(true)
+                        gate:Disconnect(true, true)
                         storage.tasks.activeGates[destId] = nil
                     end
                     storage.tasks.activeGates[id] = nil
@@ -604,7 +604,7 @@ function Address.syncPlanets()
     end
 end
 
-function Gate.deactivateGate(gate, override)
+function Gate.deactivateGate(gate, override, dying)
     if gate.dhd then
         gate.dhd:Reset()
     end
@@ -639,7 +639,7 @@ function Gate.deactivateGate(gate, override)
             gate.entity.minable_flag = true
         end
 
-        if gate.active then
+        if gate.active and not dying then
             util.playSoundOnSurface(gate.entity.surface, gate.pos, "kj_stargate_close")
 
             gate.childs.eHShort = gate.entity.surface.create_entity {
@@ -766,16 +766,16 @@ function Gate.gateTransit(gate, player, vehicle, isRemote)
     local pos = util.vector2Add(gate.pos, {x = 0, y = entOffY.sg})
     local surface = gate.entity.surface
     if not player or (isRemote and vehicle) then
-        util.playSoundOnSurface(vehicle.surface, vehicle.position, util.randomSound("kj_stargate_enter-", 3))
+        util.playSoundOnSurface(vehicle.surface, vehicle.position, "kj_stargate_enter")
     else
-        util.playSoundOnSurface(player.surface, player.position, util.randomSound("kj_stargate_enter-", 3))
+        util.playSoundOnSurface(player.surface, player.position, "kj_stargate_enter")
     end
 
     if gate.childs.iris ~= nil and gate.childs.iris.power_switch_state == true then
         if player ~= nil and not isRemote and player.character then player.character.die(gate.childs.iris.force, gate.childs.iris) end
         if vehicle ~= nil then vehicle.die(gate.childs.iris.force, gate.childs.iris) end
 
-        util.playSoundOnSurface(gate.entity.surface, gate.pos, util.randomSound("kj_stargate_iris_hit_", 3))
+        util.playSoundOnSurface(gate.entity.surface, gate.pos, "kj_stargate_iris_hit")
     else
         local fromSurface = (vehicle and vehicle.surface) or (player and player.physical_surface)
 
@@ -856,7 +856,7 @@ function Gate.gateTransit(gate, player, vehicle, isRemote)
             tick = game.tick + 5,
             surface = surface,
             position = gate.pos,
-            sound = util.randomSound("kj_stargate_enter-", 3)
+            sound = "kj_stargate_enter"
 
         })
     end
@@ -871,12 +871,12 @@ function Gate.gateTransitUnit(gate, unit)
     if storage.illegalUnits and storage.illegalUnits[unit.name] then return end
     local pos = util.vector2Add(gate.pos, {x = 0, y = entOffY.sg})
     local surface = gate.entity.surface
-    util.playSoundOnSurface(unit.surface, unit.position, util.randomSound("kj_stargate_enter-", 3))
+    util.playSoundOnSurface(unit.surface, unit.position, "kj_stargate_enter")
 
     if gate.childs.iris ~= nil and gate.childs.iris.power_switch_state == true then
         unit.die(gate.childs.iris.force, gate.childs.iris)
 
-        util.playSoundOnSurface(gate.entity.surface, gate.pos, util.randomSound("kj_stargate_iris_hit_", 3))
+        util.playSoundOnSurface(gate.entity.surface, gate.pos, "kj_stargate_iris_hit")
     else
         local speed = unit.speed
         local collBox = unit.prototype.collision_box
@@ -914,12 +914,69 @@ function Gate.gateTransitUnit(gate, unit)
             tick = game.tick + 5,
             surface = surface,
             position = gate.pos,
-            sound = util.randomSound("kj_stargate_enter-", 3)
+            sound = "kj_stargate_enter"
 
         })
     end
 
     local activeGate = storage.tasks.activeGates[gate.id]
+    if activeGate then
+        activeGate.tick = math.min(activeGate.tick + 3 * 60, activeGate.maxTick)
+    end
+end
+
+function Gate.gateTransitProjectile(destGate, projectile, offsetX, dx, dy, keepOriginal)
+    if not projectile or not projectile.valid then return end
+
+    util.playSoundOnSurface(projectile.surface, projectile.position, "kj_stargate_enter")
+
+    if destGate.childs.iris ~= nil and destGate.childs.iris.power_switch_state == true then
+        if not keepOriginal then
+            projectile.destroy()
+        end
+        util.playSoundOnSurface(destGate.entity.surface, destGate.pos, "kj_stargate_iris_hit")
+    else
+        local destSurface = destGate.entity.surface
+        local destTpPos = destGate.childs.tpArea.position
+        local exitDx, exitDy = -dx, -dy
+        local exitPos = {
+            x = destTpPos.x - offsetX,
+            y = destTpPos.y + 1.5,
+        }
+
+        local isDirectional = projectile.prototype.direction_only == true
+        local dist = isDirectional and 50 or (math.random() * 10)
+        local exitTarget = {
+            x = exitPos.x + exitDx * dist,
+            y = exitPos.y + exitDy * dist,
+        }
+
+        local newProj = destSurface.create_entity{
+            name = projectile.name,
+            position = exitPos,
+            target = exitTarget,
+            speed = projectile.speed,
+            max_range = isDirectional and 50 or nil,
+            force = projectile.force,
+            quality = projectile.quality,
+        }
+        if newProj and newProj.valid then
+            newProj.orientation = (projectile.orientation + 0.5) % 1
+        end
+
+        if not keepOriginal then
+            projectile.destroy()
+        end
+
+        table.insert(storage.tasks.delayedSounds, {
+            tick = game.tick + 5,
+            surface = destSurface,
+            position = destGate.pos,
+            sound = "kj_stargate_enter",
+        })
+    end
+
+    local activeGate = storage.tasks.activeGates[destGate.id]
     if activeGate then
         activeGate.tick = math.min(activeGate.tick + 3 * 60, activeGate.maxTick)
     end

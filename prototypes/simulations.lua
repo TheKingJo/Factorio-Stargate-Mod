@@ -450,7 +450,7 @@ simulations.gate = {
                     chevrons.animation_offset = i
                     dhdGlyphs[i].animation_offset = dialOffsets[i]
                     surface.play_sound{
-                        path = "kj_stargate_dhd"..math.random(1, 7),
+                        path = "kj_stargate_dhd",
                         position = gatePos,
                         volume_modifier = 1,
                     }
@@ -1066,7 +1066,7 @@ simulations.iris_gate = {
             steps[#steps + 1] = {
                 init = function()
                     surface.play_sound{
-                        path = "kj_stargate_iris_hit_"..math.random(1, 3),
+                        path = "kj_stargate_iris_hit",
                         position = gatePos,
                         volume_modifier = 1,
                     }

@@ -498,10 +498,6 @@ function functions.setMetatablesInGlobal(name, mt)
 	end
 end
 
-function functions.randomSound(name, number)
-    return name..math.random(1, number)
-end
-
 function functions.forceSurfaceSetup(force, sName, state, letter)
     if functions.isSkySurface(sName) or functions.isPocketSurface(sName) then return end
     if not prototypes.space_location[sName] then return end

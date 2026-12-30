@@ -96,7 +96,7 @@ function OnTick(e)
 end
 
 --2
---checks if players are in transfer areas
+--checks if players, cars, unity, projectiles are in transfer areas
 --first by distance, then by collision box overlap
 function OnNthTickPlayer(e)
     if not storage.stargate then return end
@@ -150,14 +150,16 @@ function OnNthTickPlayer(e)
         end
         ::continuePlayer::
     end
+    local pendingProjectiles = {}
     for sName, surface in pairs(storage.stargate) do
-        for gID, gate in pairs(surface) do
+        for _, gate in pairs(surface) do
             if gate.detailedCheckup == true and gate.valid == true and gate.entity and gate.entity.valid and gate.safeToTravel == true and gate.destination then
                 if not gate.childs.iris or (gate.childs.iris and not gate.childs.iris.power_switch_state) then
-                    --search near area for cars, units, robots?
-                    local cars = game.surfaces[sName].find_entities_filtered({position = gate.pos, radius = 5, type = "car"})
-                    local units = game.surfaces[sName].find_entities_filtered({position = gate.pos, radius = 5, type = "unit"})
-                    --local robots = game.surfaces[sName].find_entities_filtered{position = gate.pos, radius = 10, type = "robot"}
+                    --search near area for cars, units, projectiles
+                    local surf = game.surfaces[sName]
+                    local cars = surf.find_entities_filtered({position = gate.pos, radius = 5, type = "car"})
+                    local units = surf.find_entities_filtered({position = gate.pos, radius = 5, type = "unit"})
+                    local projectiles = surf.find_entities_filtered({position = gate.pos, radius = 12, type = "projectile"})
 
                     for _, car in pairs(cars) do
                         if storage.illegalCars[car.name] or car.name == "kj_stargate_ring" then goto continue end
@@ -191,7 +193,78 @@ function OnNthTickPlayer(e)
                         end
                         ::continueUnit::
                     end
+                    local tpPos = gate.childs.tpArea.position
+                    local tx, ty = tpPos.x, tpPos.y
+                    for _, proj in pairs(projectiles) do
+                        if not proj.valid or proj.name == "kj_stargate_woosh_dmg" then
+                            goto continueProj
+                        end
+                        local isAtomicSub = string.find(proj.name, "^atomic%-bomb%-") ~= nil
+                        local pos = proj.position
+                        local speed = proj.speed or 0
+                        local angle = proj.orientation * 2 * math.pi
+                        local dx = math.sin(angle)
+                        local dy = -math.cos(angle)
+                        local prevX = pos.x - dx * speed * 2
+                        local prevY = pos.y - dy * speed * 2
+                        local nextX = pos.x + dx * speed * 2
+                        local nextY = pos.y + dy * speed * 2
+
+                        local hit, fromFront, crossX = false, false, pos.x
+                        if prevY > ty and pos.y <= ty then
+                            local t = (ty - prevY) / (pos.y - prevY)
+                            crossX = prevX + t * (pos.x - prevX)
+                            if math.abs(crossX - tx) <= 1.5 then
+                                hit, fromFront = true, true
+                            end
+                        elseif not isAtomicSub and pos.y > ty and nextY <= ty then
+                            --lookahead catches direction_only projectiles (shotgun/cannon) before they hit colliderH11 behind tpArea
+                            local t = (ty - pos.y) / (nextY - pos.y)
+                            crossX = pos.x + t * (nextX - pos.x)
+                            if math.abs(crossX - tx) <= 1.5 then
+                                hit, fromFront = true, true
+                            end
+                        elseif not isAtomicSub and prevY < ty - 0.1 and pos.y >= ty then
+                            local t = (ty - prevY) / (pos.y - prevY)
+                            crossX = prevX + t * (pos.x - prevX)
+                            if math.abs(crossX - tx) <= 1.5 then
+                                hit, fromFront = true, false
+                            end
+                        elseif not isAtomicSub and math.abs(pos.y - ty) <= 0.3 and math.abs(pos.x - tx) <= 1.5 then
+                            hit = true
+                            fromFront = dy <= 0
+                            crossX = pos.x
+                        end
+
+                        if hit then
+                            pendingProjectiles[#pendingProjectiles + 1] = {
+                                gate = gate,
+                                proj = proj,
+                                fromFront = fromFront,
+                                duplicate = isAtomicSub,
+                                offsetX = crossX - tx,
+                                dx = dx,
+                                dy = dy,
+                            }
+                        end
+                        ::continueProj::
+                    end
                 end
+            end
+        end
+    end
+
+    for _, entry in ipairs(pendingProjectiles) do
+        local proj = entry.proj
+        if proj.valid then
+            if entry.duplicate then
+                --nuke shockwave/radiation washes back through the gate without deleting the original
+                Gate.gateTransitProjectile(entry.gate.destination, proj, entry.offsetX, entry.dx, entry.dy, true)
+            elseif entry.fromFront and entry.gate.travelDirection == "sender" then
+                Gate.gateTransitProjectile(entry.gate.destination, proj, entry.offsetX, entry.dx, entry.dy, false)
+            else
+                util.playSoundOnSurface(proj.surface, proj.position, "kj_stargate_enter")
+                proj.destroy()
             end
         end
     end
@@ -558,7 +631,7 @@ function OnNthTickTasks(e)
             elseif #sync.address > 1 then
                 local letter = sync.address[1]
 
-                util.playSoundOnSurface(gate.entity.surface, gate.pos, util.randomSound("kj_stargate_dhd", 7))
+                util.playSoundOnSurface(gate.entity.surface, gate.pos, "kj_stargate_dhd")
                 dhd.glyphs[(#dhd.address or 0) + 1].animation_offset = charLookup[letter]
                 gate.chevrons.animation_offset = gate.chevrons.animation_offset + 1
             elseif #sync.address == 1 then
