@@ -46,7 +46,7 @@ data:extend({
 		type = "int-setting",
 		name = "kj_stargate_gate_spawn_chance",
 		setting_type = "runtime-global",
-		default_value = 50,
+		default_value = 60,
 		minimum_value = 1,
 		maximum_value = 100,
 		order = "kj_stargate_gate_spawn_chance",

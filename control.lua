@@ -115,6 +115,17 @@ commands.add_command("rotate", nil, function(command)
     game.print("Rings rotated to: "..rotation)
 end)
 
+commands.add_command("stargateAchievementProgress", nil, function(command)
+    local player = command.player_index and game.players[command.player_index]
+    if not player or not player.valid then return end
+
+    local exo = Achievements.getUniqueCount("kj_sg_ach_visit_exoplanets", player)
+    local iris = Achievements.getProgress("kj_sg_ach_iris_kills", player.force)
+
+    player.print({"", {"achievement-name.kj_sg_ach_visit_exoplanets"}, ": ", exo, " / 10"})
+    player.print({"", {"achievement-name.kj_sg_ach_iris_kills"}, ": ", iris, " / 50"})
+end)
+
 script.on_load(OnLoad)
 script.on_configuration_changed(OnConfigurationChanged)
 script.on_event(defines.events.on_runtime_mod_setting_changed, OnConfig)

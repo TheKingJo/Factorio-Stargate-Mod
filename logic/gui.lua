@@ -223,7 +223,7 @@ function GUI.RefreshDHDs(player_index, dhd, status)
         end
         if not root.visible then goto continue end
 
-        if root.player_index ~= player_index then
+        if root.tags.id == dhd.id and root.player_index ~= player_index then
             GUI.DHD({
                 entity = dhd.entity,
                 player_index = root.player_index,
