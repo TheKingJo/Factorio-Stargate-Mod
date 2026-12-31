@@ -506,10 +506,12 @@ function OnRemoved(e)
                 end
             end
             ent.surface.set_tiles(gate.oldTiles)
-            for _, tile in ipairs(gate.oldTiles) do
-                tile.name = "refined-concrete"
+            if not gate.manual then
+                for _, tile in ipairs(gate.oldTiles) do
+                    tile.name = "refined-concrete"
+                end
+                ent.surface.set_tiles(gate.oldTiles)
             end
-            ent.surface.set_tiles(gate.oldTiles)
         end
         util.removeFromGlobal("stargate", ent)
 
