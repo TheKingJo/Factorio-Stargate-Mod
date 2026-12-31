@@ -102,6 +102,27 @@ onDamagedEntities = {
     kj_stargate_pole_visible_right = true,
 }
 
+GATE_DAMAGE_WINDOW = 6 --ticks to accumulate damage before destroying a gate/DHD
+GATE_DAMAGE_THRESHOLDS = {
+    kj_stargate_entity = {explosion = 10000, physical = 20000},
+    kj_stargate_entity_signaled = {explosion = 10000, physical = 20000},
+
+    kj_stargate_pole_visible_left = {explosion = 10000, physical = 20000},
+    kj_stargate_pole_visible_right = {explosion = 10000, physical = 20000},
+
+    kj_dhd = {explosion = 5000, physical = 15000},
+
+    kj_stargate_auto_gen = {physical = 20000},
+    kj_dhd_auto_gen = {physical = 20000},
+
+    kj_stargate_colliderVert = {physical = 20000},
+    kj_stargate_colliderHoriLong = {physical = 20000},
+    kj_stargate_colliderHoriShort = {physical = 20000},
+    kj_stargate_colliderHoriLonger = {physical = 20000},
+    kj_stargate_colliderHoriBig = {physical = 20000},
+    kj_stargate_colliderDiag = {physical = 20000},
+}
+
 --full list of chevrons without poos - order is trivial
 chevronChars = {}
 for i = string.byte("A"), string.byte("S") do

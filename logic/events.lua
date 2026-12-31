@@ -160,8 +160,10 @@ function OnBuilt(e)
             }
             childs.iris.minable_flag = false
         end
-        for _, child in pairs(childs) do
-            child.destructible = false
+        for name, child in pairs(childs) do
+            if string.sub(name, 1, 8) ~= "collider" then
+                child.destructible = false
+            end
         end
 
         entity.power_usage = 10^8/60
@@ -403,8 +405,10 @@ function OnBuilt(e)
             },
         }
 
-        for _, child in pairs(childs) do
-            child.destructible = false
+        for name, child in pairs(childs) do
+            if string.sub(name, 1, 8) ~= "collider" then
+                child.destructible = false
+            end
         end
 
         childs.baseEnt = rendering.draw_sprite{
@@ -577,10 +581,18 @@ end
 
 function OnDamaged(e)
     local entity = e.entity
-    if not entity or entity and not entity.valid then return end
-    if onDamagedEntities[entity.name] ~= nil then --managing (final) destruction of gate entities 
-        local type = e.damage_type.name
-        local entityName = {
+    if not entity or not entity.valid then return end
+
+    local thresholds = GATE_DAMAGE_THRESHOLDS[entity.name]
+    if thresholds ~= nil then --managing rolling burst-damage destruction of gate/DHD entities
+        local dmgType = e.damage_type.name
+        local threshold = thresholds[dmgType]
+        if not threshold then
+            entity.health = entity.max_health --immunity to all other dmgTypes
+            return
+        end
+
+        local entityType = {
             kj_dhd = "dhd",
             kj_stargate_entity = "stargate",
             kj_stargate_entity_signaled = "stargate",
@@ -588,46 +600,101 @@ function OnDamaged(e)
             kj_dhd_auto_gen = "stargate",
             kj_stargate_auto_gen = "stargate",
         }
-        if type ~= "explosion" and type ~= "physical" then return end
-        if (entityName[entity.name] ~= nil) and e.source and e.source.name == "kj_woosh_cloud" then
-            entity.health = entity.max_health
+        if (entityType[entity.name] ~= nil) and e.source and e.source.name == "kj_woosh_cloud" then
+            entity.health = entity.max_health --gate entities immune to woosh cloud
             return
         end
 
-        local remnant = {
-            kj_dhd = "medium-small-remnants",
-            kj_stargate_entity = "medium-remnants",
-            kj_stargate_entity_signaled = "big-remnants"
-        }
+        --transfer sGate pole and collider damage into sGate damage window
+        local targetEntity = entity
+        if string.sub(entity.name, 1, 24) == "kj_stargate_pole_visible" then
+            local gateID = storage.electricPoles[entity.unit_number]
+            local parentGate = gateID and util.findIDInGlobal("stargate", entity.surface.name, gateID)
+            if parentGate and parentGate.entity and parentGate.entity.valid then
+                targetEntity = parentGate.entity
+            end
+            entity.health = entity.max_health
+        elseif string.sub(entity.name, 1, 20) == "kj_stargate_collider" then
+            local parentEnt = entity.surface.find_entities_filtered{
+                name = {SGNAMES.entity, SGNAMES.entitySignaled},
+                position = entity.position,
+                radius = 6,
+                limit = 1,
+            }[1]
+            entity.health = entity.max_health
+            if parentEnt and parentEnt.valid then
+                targetEntity = parentEnt
+            else
+                return
+            end
+        end
 
-        entity.health = math.floor(e.final_health + 0.5)
-        if entity.health <= 0.1 then
-            if string.sub(entity.name, -8) ~= "auto_gen" then
-                if string.sub(entity.name, 1, 24) == "kj_stargate_pole_visible" then
-                    util.findIDInGlobal("stargate",
-                        entity.surface.name,
-                        storage.electricPoles[entity.unit_number]
-                    ).entity.damage(100000, "neutral", type)
-                else
-                    local obj, _ = util.findInGlobal(entityName[entity.name], entity)
-                    if entityName[entity.name] == "stargate" then
+        local entityKey = targetEntity.unit_number
+            or (targetEntity.surface.name..":"..targetEntity.name..":"..math.floor(targetEntity.position.x * 10)..":"..math.floor(targetEntity.position.y * 10))
+
+        storage.damageWindow = storage.damageWindow or {}
+        local window = storage.damageWindow[entityKey]
+        if not window then
+            window = {}
+            storage.damageWindow[entityKey] = window
+        end
+        local log = window[dmgType]
+        if not log then
+            log = {}
+            window[dmgType] = log
+        end
+
+        local tickCutoff = e.tick - GATE_DAMAGE_WINDOW
+        table.insert(log, {tick = e.tick, amount = e.original_damage_amount})
+
+        local totalDmg = 0
+        for i = #log, 1, -1 do
+            if log[i].tick < tickCutoff then
+                table.remove(log, i)
+            else
+                totalDmg = totalDmg + log[i].amount
+            end
+        end
+
+        if totalDmg >= threshold then
+            storage.damageWindow[entityKey] = nil
+
+            local remnant = {
+                kj_dhd = "medium-small-remnants",
+                kj_stargate_entity = "medium-remnants",
+                kj_stargate_entity_signaled = "big-remnants",
+            }
+
+            if string.sub(targetEntity.name, -8) ~= "auto_gen" then --is a proper gate/dhd
+                local kind = entityType[targetEntity.name]
+                local obj = kind and util.findInGlobal(kind, targetEntity)
+                if obj then
+                    if kind == "stargate" then
                         obj:Disconnect(true, true)
                     end
 
-                    if type == "explosion" then --spawn a burried variant below
-                        local ent = entity.surface.create_entity{
-                            name = "kj_"..entityName[entity.name].."_auto_gen",
+                    if dmgType == "explosion" then --spawn a buried variant below
+                        local ent = targetEntity.surface.create_entity{
+                            name = "kj_"..kind.."_auto_gen",
                             position = obj.pos,
                             force = "neutral",
                         }
-                        ent.graphics_variation = math.random(1,4)
-                    else --physical damage overload is supposed to destroy the gate
-                        entity.surface.create_entity{
-                            name = remnant[entity.name],
+                        ent.graphics_variation = math.random(1, 4)
+                    else --physical damage overload destroys the gate
+                        targetEntity.surface.create_entity{
+                            name = remnant[targetEntity.name],
                             position = obj.pos,
                         }
                     end
                 end
+            end
+
+            if targetEntity.valid and targetEntity.health > 0 then
+                targetEntity.die(e.force or "neutral", e.cause)
+            end
+        else
+            if targetEntity.valid then
+                targetEntity.health = targetEntity.max_health
             end
         end
     else --managing permanent death by woosh cloud

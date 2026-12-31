@@ -14,6 +14,7 @@ function InitStorage()
         irisedGates = true,  --id:gate collection for direct access
         openGUIs = {DHD = {}, GDO = {}, GDOIris = {}, AddBk = {}}, --keeps track of all opened GUIs
         addressBook = true,  --logs all noted addresses per force
+        damageWindow = true, --tracks damage per gate/DHD entity over X ticks
     }
     local tasks = {
         activeGates = true,  --holds all active gates for deactivation after x time (extendable by travels)

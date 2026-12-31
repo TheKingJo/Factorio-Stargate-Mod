@@ -57,7 +57,7 @@ stargate = {
         local dest = self.destination
         Gate.deactivateGate(self, override, dying)
         if dest then
-            Gate.deactivateGate(dest, override, dying)
+            Gate.deactivateGate(dest, override)
 
             dest:SetSignalSenderStatus()
 

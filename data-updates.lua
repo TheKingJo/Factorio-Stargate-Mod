@@ -40,6 +40,21 @@ for _, dmgType in pairs(data.raw["damage-type"]) do
         decrease = 0,
         percent  = 100
     })
+
+    for _, colliderName in ipairs({"kj_stargate_colliderVert", "kj_stargate_colliderHoriShort", "kj_stargate_colliderHoriBig"}) do
+        table.insert(data.raw["simple-entity"][colliderName].resistances, {
+            type = dmgType.name,
+            decrease = 0,
+            percent  = 100
+        })
+    end
+    for _, colliderName in ipairs({"kj_stargate_colliderHoriLong", "kj_stargate_colliderHoriLonger", "kj_stargate_colliderDiag"}) do
+        table.insert(data.raw["simple-entity-with-force"][colliderName].resistances, {
+            type = dmgType.name,
+            decrease = 0,
+            percent  = 100
+        })
+    end
     ::continue::
 end
 

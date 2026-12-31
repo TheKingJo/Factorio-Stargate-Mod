@@ -699,11 +699,33 @@ end
 --for cleanup
 ---ignoredEntities can stack endlessly otherwise
 function OnNthTickCleanup(e)
-    if not storage.ignoredEntities then return end
+    if storage.ignoredEntities then
+        for iD, entity in pairs(storage.ignoredEntities) do
+            if entity < game.tick + 10 then
+                storage.ignoredEntities[iD] = nil
+            end
+        end
+    end
 
-    for iD, entity in pairs(storage.ignoredEntities) do
-        if entity < game.tick + 10 then
-            storage.ignoredEntities[iD] = nil
+    if storage.damageWindow then
+        local cutoff = game.tick - GATE_DAMAGE_WINDOW
+        for unitNumber, window in pairs(storage.damageWindow) do
+            local anyLeft = false
+            for dmgType, log in pairs(window) do
+                for i = #log, 1, -1 do
+                    if log[i].tick < cutoff then
+                        table.remove(log, i)
+                    end
+                end
+                if #log == 0 then
+                    window[dmgType] = nil
+                else
+                    anyLeft = true
+                end
+            end
+            if not anyLeft then
+                storage.damageWindow[unitNumber] = nil
+            end
         end
     end
 end

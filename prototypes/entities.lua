@@ -70,7 +70,6 @@ data:extend({
         icon = modname.."/graphics/icon.png",
         icon_size = 128,
         flags = {"placeable-player", "placeable-neutral", "player-creation", "placeable-off-grid"},
-        max_health = 1,
         hidden = true,
 		collision_mask = {layers = {}},
         selection_box = {{-0.5, -0.5}, {0.5, 0.5}},
@@ -119,7 +118,6 @@ data:extend({
                 {type = "item", name = "kj_stargate_iris", amount = 1},
             }
         },
-        max_health = 1,
 		collision_mask = {layers = {}},
         collision_box = {{-2.5, -2.5}, {2.5, 0.5}}, --switch box
         selection_box = {{-2.5, -3.5}, {2.5, 0.5}},
@@ -237,6 +235,7 @@ data:extend({
         flags = {"placeable-neutral"},
         dying_explosion = "big-explosion",
         icon_size = 128,
+        max_health = 15000,
         collision_box = {{-3, -3}, {3, 3}},
         selection_box = {{-3, -3}, {3, 3}},
 		collision_mask = {layers = {water_tile = true, out_of_map = true}},
@@ -312,6 +311,7 @@ data:extend({
         flags = {"placeable-neutral"},
         dying_explosion = "big-explosion",
         icon_size = 128,
+        max_health = 15000,
         collision_box = {{-1, -1}, {1, 1}},
         selection_box = {{-1, -1}, {1, 1}},
 		collision_mask = {layers = {water_tile = true, out_of_map = true}},
@@ -535,7 +535,6 @@ data:extend({
         factoriopedia_alternative = "kj_stargate_placement",
         flags = {"placeable-neutral", "placeable-off-grid", "not-flammable"},
         map_color = {1, 1, 1, 1},
-        max_health = 1,
     },
     {
         type = "simple-entity-with-owner",
@@ -544,6 +543,7 @@ data:extend({
         dying_explosion = "rocket-silo-explosion",
         icon = modname.."/graphics/icon.png",
         icon_size = 128,
+        max_health = 15000,
         collision_mask = {layers = {doodad = true}},
         collision_box = {{-4, -0.8}, {4, 3}},
         selection_box = {{-4, -0.8}, {4, 3}},
@@ -557,7 +557,6 @@ data:extend({
         factoriopedia_alternative = "kj_stargate_placement",
         flags = {"not-on-map", "placeable-neutral", "placeable-off-grid", "not-flammable"},
         map_color = {r = 0.55, g = 0.55, b = 0.55, a = 1},
-        max_health = 1,
         resistances = {
             {
                 type = "explosion",
@@ -579,6 +578,7 @@ data:extend({
         dying_explosion = "rocket-silo-explosion",
         icon = modname.."/graphics/s_icon.png",
         icon_size = 128,
+        max_health = 15000,
         collision_mask = {layers = {doodad = true}},
         collision_box = {{-3, -1.1}, {3, 3.3}},
         selection_box = {{-3, -1.1}, {3, 3.3}},
@@ -592,7 +592,6 @@ data:extend({
         factoriopedia_alternative = "kj_stargate_signaled_placement",
         flags = {"not-on-map", "placeable-neutral", "placeable-off-grid", "not-flammable"},
         map_color = {r = 0.55, g = 0.55, b = 0.55, a = 1},
-        max_health = 1,
         resistances = {
             {
                 type = "explosion",
@@ -690,7 +689,6 @@ data:extend({
         factoriopedia_alternative = "kj_stargate_signaled_placement",
         flags = {"not-on-map", "placeable-neutral", "placeable-off-grid", "not-flammable"},
         map_color = {r = 0.55, g = 0.55, b = 0.55, a = 1},
-        max_health = 1,
         selection_priority = 45,
 
         circuit_wire_max_distance = 3,
@@ -768,7 +766,6 @@ local pole1 = {
     selection_box = {{-0.45, -0.32}, {0.45, 0.32}},
     collision_box = {{-0.45, -0.32}, {0.45, 0.32}},
     flags = {"placeable-neutral", "placeable-off-grid", "not-flammable"},
-    max_health = 1,
     resistances = {
         {
             type = "explosion",
@@ -838,6 +835,18 @@ pole3.connection_points = {zeroWireConnection}
 data:extend({pole1, pole2, pole3})
 
 --colliders
+local colliderResistances = {
+    {
+        type = "explosion",
+        decrease = 0,
+        percent  = 100,
+    },
+    {
+        type = "physical",
+        decrease = 15000,
+        percent  = 0,
+    },
+}
 data:extend({
     {
         type = "simple-entity",
@@ -845,6 +854,8 @@ data:extend({
         hidden = true,
         icon = modname.."/graphics/icon.png",
         icon_size = 128,
+        max_health = 15000,
+        resistances = table.deepcopy(colliderResistances),
         flags = {"not-on-map", "placeable-neutral", "placeable-off-grid", "not-flammable"},
         map_color = {r = 0.55, g = 0.55, b = 0.55, a = 1},
         collision_box = {{-0.5, -1.5}, {0.5, 2}},
@@ -855,6 +866,8 @@ data:extend({
         hidden = true,
         icon = modname.."/graphics/icon.png",
         icon_size = 128,
+        max_health = 15000,
+        resistances = table.deepcopy(colliderResistances),
         flags = {"not-on-map", "placeable-neutral", "placeable-off-grid", "not-flammable", "building-direction-16-way"},
         map_color = {r = 0.55, g = 0.55, b = 0.55, a = 1},
         collision_box = {{-3, -0.225}, {3, 0.225}},
@@ -866,6 +879,8 @@ data:extend({
         hidden = true,
         icon = modname.."/graphics/icon.png",
         icon_size = 128,
+        max_health = 15000,
+        resistances = table.deepcopy(colliderResistances),
         flags = {"not-on-map", "placeable-neutral", "placeable-off-grid", "not-flammable"},
         map_color = {r = 0.55, g = 0.55, b = 0.55, a = 1},
         collision_box = {{-0.75, -0.1}, {0.75, 0.1}},
@@ -876,6 +891,8 @@ data:extend({
         hidden = true,
         icon = modname.."/graphics/icon.png",
         icon_size = 128,
+        max_health = 15000,
+        resistances = table.deepcopy(colliderResistances),
         flags = {"not-on-map", "placeable-neutral", "placeable-off-grid", "not-flammable", "building-direction-16-way"},
         map_color = {r = 0.55, g = 0.55, b = 0.55, a = 1},
         collision_box = {{-3.5, -0.5}, {3.5, 0.225}},
@@ -887,6 +904,8 @@ data:extend({
         hidden = true,
         icon = modname.."/graphics/icon.png",
         icon_size = 128,
+        max_health = 15000,
+        resistances = table.deepcopy(colliderResistances),
         flags = {"placeable-neutral", "placeable-off-grid", "not-flammable"},
         map_color = {r = 0.55, g = 0.55, b = 0.55, a = 1},
         collision_box = {{-1.5, -0.75}, {1.5, 0.75}},
@@ -897,6 +916,8 @@ data:extend({
         hidden = true,
         icon = modname.."/graphics/icon.png",
         icon_size = 128,
+        max_health = 15000,
+        resistances = table.deepcopy(colliderResistances),
         flags = {"placeable-neutral", "placeable-off-grid", "not-flammable", "building-direction-16-way"},
         map_color = {r = 0.55, g = 0.55, b = 0.55, a = 1},
         collision_box = {{-1, -0.1}, {1, 0.1}},
@@ -1400,7 +1421,7 @@ data:extend({
         name = "kj_dhd",
         icon = modname.."/graphics/dhd_icon.png",
         icon_size = 128,
-        max_health = 1,
+        max_health = 15000,
         dying_explosion = "big-explosion",
         collision_box = {{-0.96, -0.98}, {0.96, 0.98}},
         selection_box = {{-1, -1}, {1, 1}},
